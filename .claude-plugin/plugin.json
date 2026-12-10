@@ -1,0 +1,11 @@
+{
+  "name": "read-aloud",
+  "version": "0.1.0",
+  "description": "Reads Claude's answers aloud as they finish: streamed, sentence by sentence, with the right voice for Polish and English. Local Piper voices first, edge-tts and Windows voices as fallbacks. Any key in the terminal stops it. WSL2 on Windows.",
+  "author": {
+    "name": "Marcin Hebda",
+    "url": "https://github.com/Oxozon4"
+  },
+  "license": "MIT",
+  "keywords": ["tts", "voice", "accessibility", "hooks", "wsl"]
+}

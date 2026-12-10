@@ -1,0 +1,15 @@
+{
+  "name": "read-aloud",
+  "owner": {
+    "name": "Marcin Hebda",
+    "url": "https://github.com/Oxozon4"
+  },
+  "plugins": [
+    {
+      "name": "read-aloud",
+      "description": "Reads Claude's answers aloud, streamed, with Polish and English voices.",
+      "source": "./",
+      "category": "accessibility"
+    }
+  ]
+}
