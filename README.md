@@ -2,7 +2,7 @@
 
 A Claude Code plugin that reads each answer aloud the moment Claude finishes, so you can listen instead of reading. I built it because I work better by ear: I dictate prompts and listen to the replies while I look at the code.
 
-- **Streamed.** The first sentence plays while the rest is still being synthesised, so speech starts about a second after the answer ends.
+- **Streamed.** The first sentence plays while the rest is still being synthesised, so you never wait for the whole answer to be turned into audio.
 - **Two languages in one answer.** Each sentence gets a Polish or an English voice, so a Polish answer with an English quote sounds right. A single Polish name ("Our office is in Kraków") does not switch an English sentence.
 - **Local first.** [Piper](https://github.com/OHF-Voice/piper1-gpl) voices run offline. If Piper is not ready, [edge-tts](https://github.com/rany2/edge-tts) takes over, and Windows voices are the last resort.
 - **Out of your way.** Any key pressed in the terminal stops the reading, and so does sending the next prompt. Markdown, code blocks, links and file paths are not read out.
