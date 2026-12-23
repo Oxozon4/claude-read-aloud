@@ -4,7 +4,14 @@
 
 Plugin do Claude Code dla osób, które wolą słuchać niż czytać. Mówisz **„hej Claude”**, dyktujesz, kończysz słowem **„koniec”** i wiadomość wysyła się sama. Odpowiedź jest czytana na głos, gdy tylko Claude skończy. Działa po polsku i po angielsku, także w jednej odpowiedzi.
 
-**Wymaga WSL2 na Windowsie** i Pythona 3.10+. Nie działa na macOS, zwykłym Linuksie ani w Claude Code uruchomionym bezpośrednio w Windowsie.
+| System | Czytanie na głos | „hej Claude” |
+|---|---|---|
+| WSL2 na Windowsie | tak | tak |
+| Zwykły Linux | tak, ale klawisz go nie przerywa | nie, zamiast tego `/voice tap` w Claude Code |
+| Windows bez WSL (PowerShell) | nie, [uruchom Claude Code w WSL2](INSTALL.md#native-windows) | nie |
+| macOS | nie | nie |
+
+Potrzebny Python 3.10+.
 
 ## Instalacja
 

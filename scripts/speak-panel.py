@@ -7,7 +7,7 @@ Writes the same files as /read-aloud:read. The server stops after 15 idle minute
 server too, so the voices you only sampled do not stay in memory (about 100 MB each).
 Page: speak-panel.html.
 """
-import json, os, subprocess, sys, tempfile, threading, time, urllib.request
+import json, os, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -152,5 +152,8 @@ if __name__ == "__main__":
             time.sleep(0.1)
         else:
             sys.exit("The voice panel did not start")
-    subprocess.run(["explorer.exe", URL])  # the default Windows browser (explorer.exe always returns 1)
+    if not speak.WINDOWS:
+        webbrowser.open(URL)
+    else:
+        subprocess.run(["explorer.exe", URL])  # the default Windows browser (explorer.exe always returns 1)
     print("Voice panel: " + URL)

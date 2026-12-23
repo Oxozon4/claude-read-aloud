@@ -2,7 +2,8 @@
 """Reads Claude's last answer aloud (Stop hook), streamed: the first sentence plays while
 the rest is still being synthesised. The chosen voice decides the engine: Piper (local, default)
 or edge-tts (Microsoft neural voices, needs internet). When it fails, Windows voices read instead.
-Playback runs in speak-player.ps1, which stops as soon as a key is pressed in the terminal.
+Playback on WSL runs in speak-player.ps1, which stops as soon as a key is pressed in the terminal.
+On plain Linux it runs in speak-player.sh (ffplay): no key detection and no Windows voices.
 
 Usage:
   speak.py          - Stop hook: JSON on stdin, reads the answer (only when switched on)
@@ -23,6 +24,7 @@ PIDFILE = os.path.join(HOME, "speak.pid")
 LAST = os.path.join(HOME, "last.txt")
 RATEFILE = os.path.join(HOME, "rate")
 VENV = os.path.join(HOME, "venv")  # made by setup.sh
+WINDOWS = shutil.which("powershell.exe") is not None  # WSL; without it: plain Linux
 DEFAULT_RATE = 1.2  # 1.0 = normal speed
 
 # Voices to choose from (/read-aloud:read voice X, or the panel with samples: speak-panel.py).
@@ -325,6 +327,9 @@ def winpath(path):
 
 
 def start_player(qdir, mode):
+    if not WINDOWS:
+        return subprocess.Popen([os.path.join(HERE, "speak-player.sh"), qdir, mode], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return subprocess.Popen(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
          winpath(os.path.join(HERE, "speak-player.ps1")), winpath(qdir), mode, str(round((get_rate() - 1) * 10))],
@@ -414,9 +419,8 @@ def main():
             return
         with open(LAST, "w", encoding="utf-8") as f:
             f.write(text)
-    if not shutil.which("powershell.exe"):
-        print("read-aloud plays audio through Windows and needs WSL2", file=sys.stderr)
-        return
+    if not WINDOWS and not shutil.which("ffplay"):
+        sys.exit("read-aloud needs ffplay on Linux: install ffmpeg")
     stop()  # never two readings at once
     if os.getpgrp() != os.getpid():
         os.setsid()  # own process group: "speak.py stop" kills synthesis and playback together
@@ -429,7 +433,9 @@ def main():
             if get_engine() == "piper" and not piper_ready(wait=15):
                 raise RuntimeError("no Piper server")
             asyncio.run(speak_queue(chunks, qdir, get_engine()))
-        except Exception:  # Windows voices, never Microsoft's servers when a local voice was chosen
+        except Exception as e:  # Windows voices, never Microsoft's servers when a local voice was chosen
+            if not WINDOWS:
+                sys.exit(f"The voice failed: {e!r}")
             for f in os.listdir(qdir):
                 os.remove(os.path.join(qdir, f))
             speak_sapi(chunks, qdir)

@@ -4,7 +4,14 @@
 
 A Claude Code plugin for people who think better by ear. Say **"hej Claude"**, dictate, finish with **"koniec"**, and the message sends itself. The answer is read aloud as soon as Claude finishes. Works in Polish and English, also mixed in one answer.
 
-**Needs WSL2 on Windows** and Python 3.10+. No macOS, plain Linux or native Windows.
+| System | Reading aloud | "hej Claude" |
+|---|---|---|
+| WSL2 on Windows | yes | yes |
+| Plain Linux | yes, but a key press does not stop it | no, use Claude Code's `/voice tap` |
+| Native Windows (PowerShell) | no, [run Claude Code in WSL2](INSTALL.md#native-windows) | no |
+| macOS | no | no |
+
+Needs Python 3.10+.
 
 ## Install
 
@@ -55,7 +62,7 @@ Stop hook ─▶ speak.py: strip Markdown ─▶ split by language ─▶ chunks
 
 - The first sentence plays while the rest is still being made, so there is no wait for the whole answer.
 - Each sentence is tagged Polish or English and gets the right voice. Code blocks, links, Markdown and file paths are not read out.
-- If the chosen voice fails, Windows voices read instead.
+- If the chosen voice fails, Windows voices read instead (WSL2 only). On plain Linux `speak-player.sh` plays the sound with ffplay.
 - `voice_cmd.py` catches spoken commands before they reach Claude.
 - State, voices and logs are in `~/.claude/read-aloud` (move it with `READ_ALOUD_HOME`).
 

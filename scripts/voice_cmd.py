@@ -10,7 +10,7 @@ A message that starts with "slash" / "ukośnik" / "komenda" / "polecenie" plus a
   - a built-in  -> blocks and says it has to be typed
 Everything else passes unchanged.
 """
-import json, os, re, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 
 TRIGGER = r"(?:slash|slesz|slasz|ukośnik|komenda|polecenie)"
 BUILTIN = {"clear", "compact", "model", "config", "hooks", "help", "exit", "quit", "resume",
@@ -74,10 +74,12 @@ def resume(rest, cwd):
         out({"decision": "block", "reason": f'🎙️ There is no session {n}, only {len(lst)}. Say "slash resume" to hear the list.'})
     x = lst[n - 1]
     cmd = f"/resume {x['id']}"
-    subprocess.run(["clip.exe"], input=cmd.encode("utf-16le"), check=False)
+    clip = shutil.which("clip.exe")
+    if clip:
+        subprocess.run([clip], input=cmd.encode("utf-16le"), check=False)
     out({"decision": "block", "reason": (
         f"🎙️ Session {n}: {x['title']} ({x['when']}).\n"
-        f"The command is in the clipboard, paste it with Ctrl+V and Enter:  {cmd}")})
+        + ("The command is in the clipboard, paste it with Ctrl+V and Enter:  " if clip else "Type:  ") + cmd)})
 
 
 def out(obj):
@@ -126,7 +128,8 @@ def main():
         args = read_args(rest)
         if args is None or args[0] not in ("on", "off", "toggle", "status"):
             return
-        res = subprocess.run([*LISTEN, *args], capture_output=True, text=True).stdout.strip()
+        r = subprocess.run([*LISTEN, *args], capture_output=True, text=True)
+        res = (r.stdout or r.stderr).strip()
         out({"decision": "block", "reason": f"🎙️ /listen {args[0]} → {res}"})
 
     if name in ("resume", "rezium", "rizjum", "wznów"):

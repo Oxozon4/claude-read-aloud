@@ -13,7 +13,7 @@ Usage:
   listen.py run           - listens in the foreground (for debugging)
 Off by default.
 """
-import json, os, signal, subprocess, sys, time
+import json, os, shutil, signal, subprocess, sys, time
 
 HOME = os.environ.get("READ_ALOUD_HOME") or os.path.expanduser("~/.claude/read-aloud")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -223,6 +223,8 @@ def run(owner):
 def main():
     os.makedirs(HOME, exist_ok=True)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd in ("on", "toggle") and not shutil.which("powershell.exe"):
+        sys.exit('"hej Claude" works only on WSL2. Here use Claude Code\'s own dictation: /voice tap')
     if cmd == "on":
         if not os.path.exists(VENV_PY) or not os.path.isdir(MODEL):
             sys.exit("Run setup.sh first")

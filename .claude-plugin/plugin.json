@@ -1,7 +1,7 @@
 {
   "name": "read-aloud",
   "version": "0.2.0",
-  "description": "Talk to Claude Code and listen to its answers, in Polish and English. Answers are read aloud as they finish, \"hej Claude\" starts dictation and \"koniec\" sends it. Local Piper voices or Microsoft voices. WSL2 on Windows.",
+  "description": "Talk to Claude Code and listen to its answers, in Polish and English. Answers are read aloud as they finish, \"hej Claude\" starts dictation and \"koniec\" sends it. Local Piper voices or Microsoft voices. Full version on WSL2, reading aloud also on plain Linux.",
   "author": {
     "name": "Marcin Hebda",
     "url": "https://github.com/Oxozon4"

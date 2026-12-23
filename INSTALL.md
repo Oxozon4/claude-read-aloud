@@ -10,7 +10,12 @@ Agent: go through the steps in order. Talk to the user in their language. Do not
 grep -qi microsoft /proc/version && command -v powershell.exe wslpath python3 && python3 --version; ls -d /mnt/wslg
 ```
 
-Needed: WSL2 with WSLg on Windows 10 or 11, Python 3.10+, and about 450 MB of free space. On macOS, plain Linux or Claude Code running in native Windows **stop here** and say that the plugin does not support it: playback, the space bar and the shortcut go through Windows from WSL.
+Needed: Python 3.10+ and about 450 MB of free space. Then it depends on the system:
+
+- **WSL2 with WSLg** on Windows 10 or 11: everything works, go on with step 2.
+- **Plain Linux** (no `powershell.exe`, no "microsoft" in `/proc/version`): reading aloud works, "hej Claude" does not. Follow [Plain Linux](#plain-linux).
+- **Native Windows** (PowerShell, Git Bash): the plugin does not run there. Follow [Native Windows](#native-windows).
+- **macOS**: not supported, stop here and say so.
 
 ## 2. System packages (**USER**: needs their password)
 
@@ -89,6 +94,40 @@ Hooks load at the start of a session. Tell the user to close Claude Code, open i
 3. Press any key during the reading: it stops.
 
 Tell them the three commands to remember: `/read-aloud:read`, `/read-aloud:listen` and `/read-aloud:read voices`.
+
+## Plain Linux
+
+What is different: "hej Claude", "koniec" and Ctrl+Alt+H are missing, and a key press does not stop the reading. Sending a message does.
+
+1. **USER**: `! sudo apt install -y ffmpeg python3-venv` (or the same packages from their distribution). Check: `command -v ffplay`.
+2. Do steps 3, 4 and 6 above.
+3. Dictation: merge `{ "voice": { "enabled": true, "mode": "tap" } }` into `~/.claude/settings.json` and settle the language as in step 5. In an empty prompt one tap on the space bar starts dictation, the next one ends it and sends the message (three words or more).
+4. Switch on and check. **USER**: did they hear both sentences?
+
+   ```bash
+   python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/speak.py on
+   echo "Cześć! Czytanie na głos działa. And this is the English voice." | python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/speak.py say
+   ```
+5. **USER**: to stop the reading before dictating, add a keyboard shortcut in the desktop settings (GNOME: Settings → Keyboard → Custom Shortcuts) that runs this, with the full home path instead of `~`:
+
+   ```
+   python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/speak.py stop
+   ```
+6. Restart Claude Code.
+
+## Native Windows
+
+The scripts use Linux process groups, `/proc` and Linux paths, so do not try to run or patch them in PowerShell. Offer the user two ways and let them choose:
+
+**A. Run Claude Code in WSL2 (everything works).** The user keeps Windows and the same terminal.
+
+1. **USER**, in PowerShell as administrator: `wsl --install -d Ubuntu`, then restart the computer and create the Linux user.
+2. **USER**, in the Ubuntu window: `curl -fsSL https://claude.ai/install.sh | bash`, then start `claude` and log in.
+3. **USER**: paste the install sentence from the README into that new session. It starts again from step 1 of this file.
+
+Their projects on `C:` are under `/mnt/c/`, but file access there is slower; projects kept in the Linux home folder are faster. Settings from Windows (`C:\Users\<name>\.claude`) do not carry over by themselves.
+
+**B. Stay in native Windows (dictation only, without this plugin).** Merge `{ "voice": { "enabled": true, "mode": "tap" } }` into the user settings: tap space, speak, tap space, and the message is sent. Answers are not read aloud.
 
 ## Troubleshooting
 
