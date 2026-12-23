@@ -25,7 +25,7 @@ class VoiceCommands(unittest.TestCase):
         self.assertIn("OFF", self.say("slash read off")["reason"])
 
     def test_the_word_that_ends_dictation_is_not_part_of_the_command(self):
-        for text in ("Slash read status. Koniec.", "slash read status, roger", "Slash read status roger."):
+        for text in ("Slash read status. Koniec.", "slash read status, over and out", "Slash read status. Over and out."):
             self.assertIn("Read aloud: OFF", self.say(text)["reason"], text)
         self.assertIsNone(self.say("Dodaj test do tego pliku. Koniec."))
 

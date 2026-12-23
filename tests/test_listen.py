@@ -83,8 +83,8 @@ class EndWord(unittest.TestCase):
         sys.path.insert(0, SCRIPTS)
         import listen
         self.assertTrue(listen.is_end("pl", "dodaj test koniec"))
-        self.assertTrue(listen.is_end("en", "please add a test roger"))
-        for lang, text in (("pl", "na koniec dnia"), ("en", "ask roger about it"), ("en", "put it at the end"), ("pl", "roger"), ("en", "")):
+        self.assertTrue(listen.is_end("en", "please add a test over and out"))
+        for lang, text in (("pl", "na koniec dnia"), ("en", "over and out of it"), ("en", "moreover and out"), ("en", "put it at the end"), ("pl", "over and out"), ("en", "")):
             self.assertFalse(listen.is_end(lang, text), text)
 
 

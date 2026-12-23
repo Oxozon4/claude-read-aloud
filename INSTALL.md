@@ -58,7 +58,7 @@ Merge this into `~/.claude/settings.json`. Read the file first and keep everythi
 { "voice": { "enabled": true, "mode": "hold", "autoSubmit": true } }
 ```
 
-`mode` must be `hold`, and without `autoSubmit` the word "koniec" or "roger" ends dictation but does not send the message.
+`mode` must be `hold`, and without `autoSubmit` the word "koniec" or "over and out" ends dictation but does not send the message.
 
 **USER**: ask which language they dictate in. Claude Code takes the dictation language from the top-level `language` setting, for example `"language": "polish"`. The same setting makes Claude always answer in that language, so explain that and let them decide. If dictation already comes out in the right language, leave it unset.
 
@@ -91,7 +91,7 @@ timeout 3 rec -q -c1 -r 16000 /tmp/read-aloud-mic.wav; sox /tmp/read-aloud-mic.w
 
 Hooks load at the start of a session. Tell the user to close Claude Code, open it again and then:
 
-1. Say **"hej Claude"**, wait for the beep, say **"opowiedz mi krótko, co potrafisz, koniec"**. In English: **"hey Claude"**, the beep, **"tell me briefly what you can do, roger"**. The message sends itself. If the phrase is not picked up, press **Ctrl+Alt+H** instead, and again to finish.
+1. Say **"hej Claude"**, wait for the beep, say **"opowiedz mi krótko, co potrafisz, koniec"**. In English: **"hey Claude"**, the beep, **"tell me briefly what you can do, over and out"**. The message sends itself. If the phrase is not picked up, press **Ctrl+Alt+H** instead, and again to finish.
 2. Listen to the answer.
 3. During the reading press Ctrl+Alt+P: it pauses, and goes on after the second press. Ctrl+Alt+Right skips ahead, Ctrl+Alt+Left goes back.
 4. Press any other key during the reading: it stops.

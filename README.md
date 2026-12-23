@@ -2,7 +2,7 @@
 
 *Po polsku: [README.pl.md](README.pl.md)*
 
-A Claude Code plugin for people who think better by ear. Say **"hey Claude"**, dictate, finish with **"roger"**, and the message sends itself. In Polish: **"hej Claude"** and **"koniec"**. The answer is read aloud as soon as Claude finishes. Works in Polish and English, also mixed in one answer.
+A Claude Code plugin for people who think better by ear. Say **"hey Claude"**, dictate, finish with **"over and out"**, and the message sends itself. In Polish: **"hej Claude"** and **"koniec"**. The answer is read aloud as soon as Claude finishes. Works in Polish and English, also mixed in one answer.
 
 | System | Reading aloud | "hej Claude" |
 |---|---|---|
@@ -26,7 +26,7 @@ It will ask you to run one `sudo` command and to choose the dictation language a
 | Say or press | What happens |
 |---|---|
 | "hey Claude" or "hej Claude" | beep, dictation starts |
-| "... roger" or "... koniec" and a short pause | dictation ends and the message is sent |
+| "... over and out" or "... koniec" and a short pause | dictation ends and the message is sent |
 | Ctrl+Alt+H | starts dictation (also stops the reading), or ends it |
 | Ctrl+Alt+P | pauses the reading, or goes on; while paused you can type and say "hej Claude" |
 | Ctrl+Alt+Right | skips to the next part (a few sentences, up to about 400 characters) |
@@ -77,7 +77,7 @@ Stop hook ─▶ speak.py: strip Markdown ─▶ split by language ─▶ chunks
 
 ## Limits
 
-- "Roger" or "koniec" as the last word before a pause always ends dictation, also when you meant a person called Roger.
+- "Koniec" or "over and out" right before a pause always ends dictation, also when it was part of your sentence.
 - Other languages are read with the voice of the surrounding text.
 
 ## Tests

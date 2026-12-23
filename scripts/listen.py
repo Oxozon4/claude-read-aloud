@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hands-free dictation for Claude Code: "hej Claude" or "hey Claude" holds the space bar down (Claude Code's own
-dictation), "koniec" or "roger" plus a short pause lets go, and the message sends itself (voice.autoSubmit).
+dictation), "koniec" or "over and out" plus a short pause lets go, and the message sends itself (voice.autoSubmit).
 Ctrl+Alt+H works like "hej Claude" and also stops the reading; while dictating it works like "koniec".
 
 The microphone is open only while a terminal or editor window is active and nothing is being read aloud
@@ -29,14 +29,14 @@ MODELS = {"pl": os.path.join(HOME, "vosk-model-small-pl-0.22"), "en": os.path.jo
 VENV_PY = os.path.join(HOME, "venv/bin/python")
 
 WAKE = {"pl": ["hej claude", "hey claude", "hej klaudia", "hey klaudia", "hej klaudiusz"], "en": ["hey claude"]}
-# "roger" as on the radio. Not "end": it sounds like "and", and ordinary sentences end with it.
-END = {"pl": "koniec", "en": "roger"}
+# As on the radio. Not "end": it sounds like "and", and ordinary sentences end with it.
+END = {"pl": "koniec", "en": "over and out"}
 SILENCE_LIMIT = 60  # s of silence: a safety net when "koniec" is missed; speaking itself has no limit
 RATE = 16000
 
 
 def is_end(lang, text):
-    return text.split()[-1:] == [END[lang]]
+    return f" {text}".endswith(f" {END[lang]}")
 
 
 def log(msg):
