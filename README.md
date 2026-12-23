@@ -1,55 +1,69 @@
-# read-aloud: Claude Code reads its answers to you
+# read-aloud: talk to Claude Code and listen to its answers
 
-A Claude Code plugin that reads each answer aloud the moment Claude finishes, so you can listen instead of reading. I built it because I work better by ear: I dictate prompts and listen to the replies while I look at the code.
+*Po polsku: [README.pl.md](README.pl.md)*
 
-- **Streamed.** The first sentence plays while the rest is still being synthesised, so you never wait for the whole answer to be turned into audio.
-- **Two languages in one answer.** Each sentence gets a Polish or an English voice, so a Polish answer with an English quote sounds right. A single Polish name ("Our office is in Kraków") does not switch an English sentence.
-- **Local first.** [Piper](https://github.com/OHF-Voice/piper1-gpl) voices run offline. If Piper is not ready, [edge-tts](https://github.com/rany2/edge-tts) takes over, and Windows voices are the last resort.
-- **Out of your way.** Any key pressed in the terminal stops the reading, and so does sending the next prompt. Markdown, code blocks, links and file paths are not read out.
+A Claude Code plugin for people who think better by ear. Say **"hej Claude"**, dictate, finish with **"koniec"**, and the message sends itself. The answer is read aloud as soon as Claude finishes. Works in Polish and English, also mixed in one answer.
 
-Platform: **WSL2 on Windows** (audio plays through PowerShell). Python 3.10+.
+**Needs WSL2 on Windows** and Python 3.10+. No macOS, plain Linux or native Windows.
 
 ## Install
 
-```bash
-# in Claude Code
-/plugin marketplace add Oxozon4/claude-read-aloud
-/plugin install read-aloud@read-aloud
+Tell Claude Code:
 
-# once, in a terminal: venv with Piper and edge-tts, plus an English and a Polish voice
-~/.claude/plugins/marketplaces/read-aloud/setup.sh
-```
+> Install https://github.com/Oxozon4/claude-read-aloud and follow its INSTALL.md
 
-Then in Claude Code:
+It will ask you to run one `sudo` command and to choose the dictation language and the voice. To do it by hand, follow [INSTALL.md](INSTALL.md).
 
-| Command | What it does |
+## Use
+
+| Say or press | What happens |
 |---|---|
-| `/read-aloud:read` | toggle reading on or off (off by default) |
-| `/read-aloud:read status` | on/off, speed, engine |
-| `/read-aloud:read speed 1.3` | speed from 0.5 to 2.0 (default 1.2) |
-| `/read-aloud:read engine edge` | `piper` (default, offline) or `edge` (online) |
-| `/read-aloud:read repeat` | read the last answer again |
+| "hej Claude" | beep, dictation starts |
+| "... koniec" and a short pause | dictation ends and the message is sent |
+| Ctrl+Alt+H | starts dictation (also stops the reading), or ends it |
+| any key in the terminal | stops the reading |
+| "slash repeat" / "komenda powtórz" | reads the last answer again |
+| "slash read off", "komenda czytaj szybkość 1,5" | changes the settings by voice |
+| "slash resume" | reads the list of earlier sessions |
+| "slash" + the name of your skill | runs the skill |
 
-Other voices: pick one from the [Piper voice list](https://huggingface.co/rhasspy/piper-voices), download it with `setup.sh <voice-name>` and set it in `PIPER_VOICES` at the top of `scripts/speak.py`.
+| Type | What it does |
+|---|---|
+| `/read-aloud:read` | reading on or off (off by default) |
+| `/read-aloud:read speed 1.3` | speed from 0.5 to 2.0 (default 1.2) |
+| `/read-aloud:read voices` | panel with samples of 16 voices, 10 English ones for Piper and a speed slider |
+| `/read-aloud:read voice zofia` | sets a voice by name |
+| `/read-aloud:read status` | on or off, speed, voice |
+| `/read-aloud:repeat` | reads the last answer again |
+| `/read-aloud:listen` | "hej Claude" on or off (off by default) |
+
+You do not have to listen to the end: start answering whenever you have heard enough. Sending a message stops the reading. Two pages (3,600 characters) take about 3 minutes at speed 1.3.
+
+## What leaves your computer
+
+- **"hej Claude"** is recognised locally (Vosk). While listening is on, the microphone is open only when a terminal or editor window is active and nothing is being read.
+- **Dictation** is Claude Code's own feature: the sound goes to Anthropic.
+- **Piper voices** (default: Justyna) are local. **Microsoft voices** (Zofia, Marek, Ava and others) get the text of every answer over the internet. Opening the voice panel sends only its fixed sample sentence to Microsoft.
 
 ## How it works
 
 ```
-Stop hook ─▶ speak.py: last answer ─▶ strip Markdown ─▶ split by language ─▶ chunks
-                                                                             │
-             speak-player.ps1 ◀── 000.wav, 001.wav, … ◀── Piper HTTP server ◀┘
-             (plays in order, stops on a key)               (or edge-tts / Windows voices)
-UserPromptSubmit hook ─▶ speak.py stop (kills the whole reading)
+"hej Claude" ─▶ listen.py (Vosk) ─▶ listen-helper.ps1 holds the space bar ─▶ Claude Code dictation ─▶ "koniec" sends
+
+Stop hook ─▶ speak.py: strip Markdown ─▶ split by language ─▶ chunks ─▶ Piper or Microsoft ─▶ speak-player.ps1
 ```
 
-1. The **Stop** hook passes the last answer to `scripts/speak.py` (runs async, so Claude never waits for it).
-2. The text is cleaned of Markdown, then split into sentences, and each sentence is tagged Polish or English by counting unambiguous words. Unsure sentences keep the previous language.
-3. Chunks grow on purpose: the first sentence alone, then up to ~120 characters, then ~400. The first chunk is ready fast, and each next one is ready before the previous one ends.
-4. Piper keeps its model in memory in a local HTTP server, started in the background on first use (loading a model takes ~2 s). Until it is up, edge-tts reads.
-5. Audio files land in a queue folder. A PowerShell player plays them in order and watches the keyboard, but only while a terminal or editor window has focus.
-6. Synthesis and playback share one process group, so the **UserPromptSubmit** hook stops everything with one signal.
+- The first sentence plays while the rest is still being made, so there is no wait for the whole answer.
+- Each sentence is tagged Polish or English and gets the right voice. Code blocks, links, Markdown and file paths are not read out.
+- If the chosen voice fails, Windows voices read instead.
+- `voice_cmd.py` catches spoken commands before they reach Claude.
+- State, voices and logs are in `~/.claude/read-aloud` (move it with `READ_ALOUD_HOME`).
 
-State (on/off, speed, engine, last answer) lives in `~/.claude/read-aloud`. Set `READ_ALOUD_HOME` to move it.
+## Limits
+
+- The wake phrase and "koniec" are recognised by a Polish model, also when you dictate in English.
+- One listener serves all sessions. Closing any session switches it off; `/read-aloud:listen on` starts it again.
+- Other languages are read with the voice of the surrounding text.
 
 ## Tests
 
@@ -57,13 +71,8 @@ State (on/off, speed, engine, last answer) lives in `~/.claude/read-aloud`. Set 
 python3 -m unittest discover -s tests
 ```
 
-The tests cover Markdown cleaning, language detection, chunking, reading the transcript and the commands. They play no audio.
-
-## Limits
-
-- WSL2 on Windows only. On plain Linux or macOS the hook exits quietly.
-- Language detection knows Polish and English. Other languages are read with the voice of the surrounding text.
+They play no sound and need no setup.
 
 ## License
 
-MIT
+MIT for this code. Setup downloads the rest from its authors: [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL), [edge-tts](https://github.com/rany2/edge-tts), [Vosk](https://alphacephei.com/vosk/), voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) and [WitoldG/polish_piper_models](https://huggingface.co/WitoldG/polish_piper_models). Each voice has its own terms.

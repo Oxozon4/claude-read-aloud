@@ -1,0 +1,41 @@
+# read-aloud: rozmawiaj z Claude Code i słuchaj odpowiedzi
+
+*In English: [README.md](README.md)*
+
+Plugin do Claude Code dla osób, które wolą słuchać niż czytać. Mówisz **„hej Claude”**, dyktujesz, kończysz słowem **„koniec”** i wiadomość wysyła się sama. Odpowiedź jest czytana na głos, gdy tylko Claude skończy. Działa po polsku i po angielsku, także w jednej odpowiedzi.
+
+**Wymaga WSL2 na Windowsie** i Pythona 3.10+. Nie działa na macOS, zwykłym Linuksie ani w Claude Code uruchomionym bezpośrednio w Windowsie.
+
+## Instalacja
+
+Napisz do Claude Code:
+
+> Zainstaluj https://github.com/Oxozon4/claude-read-aloud według INSTALL.md
+
+Claude poprosi Cię o krok z hasłem `sudo`, język dyktowania i wybór głosu. Ręcznie: te same kroki są w [INSTALL.md](INSTALL.md).
+
+## Używanie
+
+| Powiedz albo naciśnij | Co się stanie |
+|---|---|
+| „hej Claude” | sygnał i start dyktowania |
+| „… koniec” i chwila ciszy | koniec dyktowania, wiadomość idzie do Claude |
+| Ctrl+Alt+H | start dyktowania (przerywa też czytanie) albo jego koniec |
+| dowolny klawisz w terminalu | przerywa czytanie |
+| „komenda powtórz” | czyta ostatnią odpowiedź jeszcze raz |
+| „komenda czytaj szybkość 1,5” | zmienia szybkość głosem |
+
+| Wpisz | Co robi |
+|---|---|
+| `/read-aloud:read` | włącza i wyłącza czytanie (domyślnie wyłączone) |
+| `/read-aloud:read speed 1.3` | szybkość od 0,5 do 2 (domyślnie 1,2) |
+| `/read-aloud:read voices` | panel z odsłuchem głosów i suwakiem szybkości |
+| `/read-aloud:listen` | włącza i wyłącza „hej Claude” (domyślnie wyłączone) |
+
+Nie musisz słuchać do końca: gdy wiesz już dość, zacznij odpowiadać. Dwie strony tekstu (3600 znaków) to ok. 3 minuty przy szybkości 1,3.
+
+## Prywatność
+
+- „Hej Claude” rozpoznaje Twój komputer. Mikrofon jest otwarty tylko wtedy, gdy nasłuch jest włączony, aktywne jest okno terminala lub edytora i nic nie jest czytane.
+- Dyktowanie to funkcja Claude Code: dźwięk idzie do Anthropic.
+- Głosy Piper (domyślnie Justyna) działają lokalnie. Głosy Microsoft (np. Zofia) dostają przez internet treść każdej odpowiedzi.

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading voices</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #fffdf9; --text: #1f1d1a; --muted: #6b665e; --line: #e4dfd4;
+    --accent: #c4623f; --focus: #2f6fdf;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1a18; --card: #252320; --text: #f1eee8; --muted: #a39d92; --line: #3a3732;
+            --accent: #e08a68; --focus: #8ab4ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 24px 56px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .now { color: var(--muted); margin: 0 0 20px; }
+  .now strong { color: var(--text); }
+  .speed { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--card);
+           border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .speed label { font-weight: 600; }
+  .speed input { flex: 1; min-width: 200px; accent-color: var(--accent); cursor: pointer; }
+  .speed input:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+  .speed output { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3.5em; text-align: right; }
+  .speed small { color: var(--muted); width: 100%; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 32px 0 4px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .voice { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+           display: flex; flex-direction: column; gap: 12px; }
+  .voice.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .name { font-weight: 600; font-size: 18px; }
+  .desc { color: var(--muted); font-size: 14px; }
+  .actions { display: flex; gap: 8px; margin-top: auto; }
+  button { font: inherit; font-size: 14px; border-radius: 10px; padding: 7px 12px; cursor: pointer;
+           border: 1px solid var(--line); background: transparent; color: var(--text); }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  button:disabled { cursor: default; opacity: 0.7; }
+  .play { flex: 1; }
+  .choose[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
+  #status { min-height: 24px; margin-top: 24px; color: var(--accent); }
+  footer { color: var(--muted); font-size: 14px; margin-top: 16px; }
+  code { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reading voices</h1>
+  <p class="now" id="now">Loading…</p>
+
+  <div class="speed">
+    <label for="rate">Reading speed</label>
+    <input type="range" id="rate" min="0.5" max="2" step="0.05" disabled>
+    <output id="rate-out" for="rate"></output>
+    <small>1× is the normal pace. A change applies from the next answer and to the samples below.</small>
+  </div>
+
+  <h2>Microsoft</h2>
+  <p class="hint">Polish Microsoft voices. They sound natural and need the internet: the text of each answer goes to Microsoft.</p>
+  <div class="grid" id="edge"></div>
+
+  <h2>Microsoft, multilingual</h2>
+  <p class="hint">The most natural ones, and great in English, because one voice reads both languages. They guess the
+    language themselves, so short Polish sentences (“Gotowe.”) sometimes get an English accent. The sample shows it.
+    They need the internet too.</p>
+  <div class="grid" id="multi"></div>
+
+  <h2>Piper</h2>
+  <p class="hint">They run on your computer, also offline. Pick the voice for English sentences below. The first listen downloads a voice (about 60 MB).</p>
+  <div class="grid" id="piper"></div>
+
+  <h2>Piper in English</h2>
+  <p class="hint">Piper voices read English sentences with this voice. Microsoft voices have their own English,
+    so this choice matters only when a Piper voice is reading.</p>
+  <div class="grid" id="en"></div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <footer>The panel stops by itself after 15 idle minutes.</footer>
+</main>
+<script>
+  let audio = null, playing = null, data = null;
+  const $ = (id) => document.getElementById(id);
+  const say = (msg) => { $("status").textContent = msg; };
+  const times = (r) => `${+(+r).toFixed(2)}×`;
+  // fetch throws TypeError when the server is gone: usually it stopped after 15 idle minutes
+  const GONE = "The panel stopped after 15 idle minutes. Open it again with /read-aloud:read voices.";
+
+  function render() {
+    const cur = data.voices.find((v) => v.id === data.current);
+    const en = data.voices_en.find((v) => v.id === data.current_en);
+    $("now").innerHTML = `Reading now: <strong>${cur.name}</strong>` +
+      (cur.engine === "piper" ? `, in English <strong>${en.name}</strong>` : "") +
+      " · reading is " + (data.on ? "on" : "off (<code>/read-aloud:read</code> switches it on)");
+    $("rate").disabled = false;
+    $("rate").value = data.rate;
+    $("rate-out").textContent = times(data.rate);
+    $("rate").setAttribute("aria-valuetext", times(data.rate));
+    const groups = { edge: (v) => v.engine === "edge" && !v.multi, multi: (v) => v.multi, piper: (v) => v.engine === "piper" };
+    for (const [id, inGroup] of Object.entries(groups)) {
+      $(id).replaceChildren(...data.voices.filter(inGroup).map((v) => card(v, "pl")));
+    }
+    $("en").replaceChildren(...data.voices_en.map((v) => card(v, "en")));
+  }
+
+  function card(v, lang) {
+    const key = `${lang}:${v.id}`, isCur = v.id === (lang === "en" ? data.current_en : data.current);
+    const el = document.createElement("article");
+    el.className = "voice" + (isCur ? " current" : "");
+    el.innerHTML = `<div><div class="name"></div><div class="desc"></div></div>
+      <div class="actions"><button class="play"></button><button class="choose"></button></div>`;
+    el.querySelector(".name").textContent = v.name;
+    el.querySelector(".desc").textContent = v.desc;
+    const play = el.querySelector(".play"), choose = el.querySelector(".choose");
+    play.textContent = playing === key ? "■ Stop" : "▶ Listen";
+    play.setAttribute("aria-label", `${play.textContent}: ${v.name}`);
+    play.onclick = () => listen(v, lang);
+    choose.textContent = isCur ? "✓ Chosen" : "Choose";
+    choose.setAttribute("aria-pressed", isCur);
+    choose.setAttribute("aria-label", isCur ? `${v.name} is chosen` : `Choose the voice ${v.name}`);
+    choose.disabled = isCur;
+    choose.onclick = () => pick(v, lang);
+    return el;
+  }
+
+  function stop() {
+    if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); }
+    audio = null; playing = null;
+  }
+
+  async function listen(v, lang) {
+    const key = `${lang}:${v.id}`, again = playing === key;
+    stop();
+    if (again) return render();
+    playing = key; render();
+    say(`Preparing the sample: ${v.name}…`);
+    try {
+      const r = await fetch(`/api/sample/${lang}/${v.id}`);
+      if (!r.ok) throw new Error(await r.text());
+      const blob = await r.blob();
+      if (playing !== key) return;  // another voice was clicked in the meantime
+      audio = new Audio(URL.createObjectURL(blob));
+      audio.onended = () => { stop(); render(); };
+      await audio.play();
+      say(`Playing: ${v.name}`);
+    } catch (e) {
+      if (playing === key) { stop(); render(); }
+      if (e instanceof TypeError) say(GONE);
+      else say(v.engine === "edge" ? `${v.name}: no connection to Microsoft? ${e.message}` : `${v.name}: ${e.message}`);
+    }
+  }
+
+  async function post(url) {
+    const r = await fetch(url, { method: "POST" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); render();
+  }
+
+  async function pick(v, lang) {
+    say(`Choosing ${v.name}… (a voice you use for the first time is downloaded now)`);
+    try {
+      await post(`/api/voice/${lang}/${v.id}`);
+      say(lang === "en" ? `${v.name} now reads English sentences.` : `${v.name} now reads the answers.`);
+    } catch (e) { say(e instanceof TypeError ? GONE : "Could not save the choice."); }
+  }
+
+  $("rate").addEventListener("input", (e) => {
+    $("rate-out").textContent = times(e.target.value);
+    e.target.setAttribute("aria-valuetext", times(e.target.value));
+  });
+  $("rate").addEventListener("change", async (e) => {
+    stop();
+    try {
+      await post(`/api/rate/${e.target.value}`);
+      say(`Speed: ${times(data.rate)}.`);
+    } catch (err) { say(err instanceof TypeError ? GONE : "Could not save the speed."); }
+  });
+
+  fetch("/api/state").then((r) => r.json()).then((s) => { data = s; render(); }).catch(() => say(GONE));
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 {
   "name": "read-aloud",
+  "description": "Voice in and out for Claude Code, in Polish and English.",
   "owner": {
     "name": "Marcin Hebda",
     "url": "https://github.com/Oxozon4"
@@ -7,7 +8,7 @@
   "plugins": [
     {
       "name": "read-aloud",
-      "description": "Reads Claude's answers aloud, streamed, with Polish and English voices.",
+      "description": "Talk to Claude Code and listen to its answers, in Polish and English.",
       "source": "./",
       "category": "accessibility"
     }

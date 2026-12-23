@@ -73,15 +73,28 @@ class Commands(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
             self.assertFalse(os.path.exists(os.path.join(home, "last.txt")))
 
-    def test_toggle_speed_and_engine_are_remembered(self):
+    def test_toggle_speed_and_voice_are_remembered(self):
         with tempfile.TemporaryDirectory() as home:
             self.assertIn("ON", self.run_cmd(home, "toggle").stdout)
             self.assertIn("1.5x", self.run_cmd(home, "speed", "1,5").stdout)
             self.assertIn("2x", self.run_cmd(home, "speed", "9").stdout)  # clamped
-            self.assertIn("edge", self.run_cmd(home, "engine", "edge").stdout)
+            self.assertIn("Zofia", self.run_cmd(home, "voice", "Zofia").stdout)
+            wrong = self.run_cmd(home, "voice", "nobody")
+            self.assertEqual(wrong.returncode, 1)
+            self.assertIn("justyna", wrong.stderr)
             status = self.run_cmd(home, "status").stdout
-            self.assertEqual(status.split("\n")[:3], ["Read aloud: ON", "Speed: 2x", "Engine: edge"])
+            self.assertEqual(status.split("\n")[:3], ["Read aloud: ON", "Speed: 2x", "Voice: Zofia (Microsoft, online)"])
             self.assertIn("OFF", self.run_cmd(home, "toggle").stdout)
+
+
+class Voices(unittest.TestCase):
+    def test_download_addresses(self):
+        self.assertEqual(speak.voice_url("en_GB-northern_english_male-medium"),
+                         "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx")
+        self.assertTrue(speak.voice_url("pl_PL-justyna_wg_glos-medium").startswith("https://huggingface.co/WitoldG/"))
+
+    def test_voice_names_do_not_clash(self):  # "voice X" picks the list by the name alone
+        self.assertFalse(set(speak.VOICE_LIST) & set(speak.PIPER_EN_LIST))
 
 
 if __name__ == "__main__":

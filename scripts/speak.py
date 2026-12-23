@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads Claude's last answer aloud (Stop hook), streamed: the first sentence plays while
-the rest is still being synthesised. Engines: Piper (local, default), edge-tts (Microsoft
-neural voices, needs internet), and Windows voices when both fail.
+the rest is still being synthesised. The chosen voice decides the engine: Piper (local, default)
+or edge-tts (Microsoft neural voices, needs internet). When it fails, Windows voices read instead.
 Playback runs in speak-player.ps1, which stops as soon as a key is pressed in the terminal.
 
 Usage:
@@ -11,7 +11,7 @@ Usage:
   speak.py say      - reads the text on stdin, even when reading is off
   speak.py on|off|toggle|status
   speak.py speed [1.2]           - shows or sets the speed (0.5-2.0)
-  speak.py engine [piper|edge]   - shows or sets the engine
+  speak.py voice [name]          - shows or sets the voice (VOICE_LIST or PIPER_EN_LIST)
 Off by default. State lives in ~/.claude/read-aloud (override with READ_ALOUD_HOME).
 """
 import asyncio, glob, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
@@ -22,19 +22,52 @@ ON = os.path.join(HOME, "on")
 PIDFILE = os.path.join(HOME, "speak.pid")
 LAST = os.path.join(HOME, "last.txt")
 RATEFILE = os.path.join(HOME, "rate")
-ENGINEFILE = os.path.join(HOME, "engine")
-VENV = os.path.join(HOME, "venv")  # setup.sh installs piper-tts and edge-tts here
+VENV = os.path.join(HOME, "venv")  # made by setup.sh
 DEFAULT_RATE = 1.2  # 1.0 = normal speed
 
-# Piper voices (offline). Loading a model takes about 2 s, so a piper.http_server started in the
-# background on the first reading keeps it in memory. Any voice from
-# huggingface.co/rhasspy/piper-voices works: download it with setup.sh and put its name here.
+# Voices to choose from (/read-aloud:read voice X, or the panel with samples: speak-panel.py).
+# id: (engine, model for Polish, model for English, name, description).
+# edge: Microsoft neural voices (edge-tts, free, needs internet: the text of the answer goes to Microsoft).
+#   "Multilingual" voices read both languages in one voice but guess the language themselves, so short
+#   Polish sentences ("Gotowe.") sometimes get an English accent. The free service offers no way to force it.
+# piper: local voices, nothing leaves the computer. Files in PIPER_DIR, downloaded when first chosen.
+VOICE_LIST = {
+    "zofia": ("edge", "pl-PL-ZofiaNeural", "en-US-AvaNeural", "Zofia", "woman, Polish Microsoft voice"),
+    "marek": ("edge", "pl-PL-MarekNeural", "en-US-AndrewNeural", "Marek", "man, Polish Microsoft voice"),
+    "ava": ("edge", "en-US-AvaMultilingualNeural", "en-US-AvaMultilingualNeural", "Ava", "woman, expressive and warm"),
+    "emma": ("edge", "en-US-EmmaMultilingualNeural", "en-US-EmmaMultilingualNeural", "Emma", "woman, cheerful and clear"),
+    "thalita": ("edge", "pt-BR-ThalitaMultilingualNeural", "pt-BR-ThalitaMultilingualNeural", "Thalita", "woman, Brazilian voice"),
+    "andrew": ("edge", "en-US-AndrewMultilingualNeural", "en-US-AndrewMultilingualNeural", "Andrew", "man, warm and confident"),
+    "brian": ("edge", "en-US-BrianMultilingualNeural", "en-US-BrianMultilingualNeural", "Brian", "man, casual"),
+    "william": ("edge", "en-AU-WilliamMultilingualNeural", "en-AU-WilliamMultilingualNeural", "William", "man, Australian voice"),
+    "hyunsu": ("edge", "ko-KR-HyunsuMultilingualNeural", "ko-KR-HyunsuMultilingualNeural", "Hyunsu", "man, Korean voice"),
+    "justyna": ("piper", "pl_PL-justyna_wg_glos-medium", None, "Justyna", "woman, high voice"),
+    "gosia": ("piper", "pl_PL-gosia-medium", None, "Gosia", "woman"),
+    "zenski": ("piper", "pl_PL-zenski_wg_glos-medium", None, "Żeński (female)", "woman, lower voice"),
+    "jarvis": ("piper", "pl_PL-jarvis_wg_glos-medium", None, "Jarvis", "man, low voice"),
+    "meski": ("piper", "pl_PL-meski_wg_glos-medium", None, "Męski (male)", "man"),
+    "darkman": ("piper", "pl_PL-darkman-medium", None, "Darkman", "man"),
+    "mc": ("piper", "pl_PL-mc_speech-medium", None, "MC Speech", "man"),
+}
+# English voices for Piper: the piper voices above (those with None) read English sentences with one of these.
+PIPER_EN_LIST = {
+    "ryan": ("en_US-ryan-medium", "Ryan", "man, American"),
+    "joe": ("en_US-joe-medium", "Joe", "man, American"),
+    "john": ("en_US-john-medium", "John", "man, American"),
+    "alan": ("en_GB-alan-medium", "Alan", "man, British"),
+    "northern": ("en_GB-northern_english_male-medium", "Northern", "man, northern England"),
+    "lessac": ("en_US-lessac-medium", "Lessac", "woman, American"),
+    "amy": ("en_US-amy-medium", "Amy", "woman, American"),
+    "kristin": ("en_US-kristin-medium", "Kristin", "woman, low voice, American"),  # woman according to the source (LibriVox), pitch about 145 Hz
+    "jenny": ("en_GB-jenny_dioco-medium", "Jenny", "woman, British"),
+    "cori": ("en_GB-cori-medium", "Cori", "woman, British"),
+}
 PIPER_DIR = os.path.join(HOME, "voices")
-PIPER_VOICES = {"en": "en_US-ryan-medium", "pl": "pl_PL-gosia-medium"}
-PIPER_PORT = 59125
+VOICEFILE = os.path.join(HOME, "voice")
+VOICE_EN_FILE = os.path.join(HOME, "voice_en")
+PIPER_PORT = 59135
 PIPER_URL = f"http://127.0.0.1:{PIPER_PORT}/"
-# Microsoft neural voices (edge-tts, free, needs internet). List: edge-tts --list-voices
-EDGE_VOICES = {"en": "en-US-AndrewNeural", "pl": "pl-PL-MarekNeural"}
+PIPER_SERVER = f"piper.http_server --host 127.0.0.1 --port {PIPER_PORT}"  # pattern for pgrep and pkill
 # Last resort, offline: Windows voices
 SAPI_VOICES = {"en": "Microsoft Zira Desktop", "pl": "Microsoft Paulina Desktop"}
 
@@ -179,45 +212,109 @@ def set_speed(arg):
     print(f"Speed: {get_rate():g}x")
 
 
+def edge_rate():
+    return f"{round((get_rate() - 1) * 100):+d}%"
+
+
+def read_choice(path, options, default):
+    try:
+        with open(path) as f:
+            v = f.read().strip()
+    except OSError:
+        v = ""
+    return v if v in options else default
+
+
+def get_voice():
+    return read_choice(VOICEFILE, VOICE_LIST, "justyna")
+
+
+def get_voice_en():
+    return read_choice(VOICE_EN_FILE, PIPER_EN_LIST, "ryan")
+
+
 def get_engine():
-    try:
-        return open(ENGINEFILE).read().strip() or "piper"
-    except Exception:
-        return "piper"
+    return VOICE_LIST[get_voice()][0]
 
 
-def set_engine(arg):
-    if arg in ("piper", "edge"):
-        with open(ENGINEFILE, "w") as f:
+def model(lang):
+    """Model of the chosen voice for this language."""
+    return VOICE_LIST[get_voice()][1 if lang == "pl" else 2] or PIPER_EN_LIST[get_voice_en()][0]
+
+
+def voice_url(name):
+    if "_wg_glos-" in name:  # community voices
+        return f"https://huggingface.co/WitoldG/polish_piper_models/resolve/main/{name}.onnx"
+    locale, speaker, quality = name.split("-")
+    return ("https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+            f"{locale[:2]}/{locale}/{speaker}/{quality}/{name}.onnx")
+
+
+def ensure_voice(name):
+    """Downloads a Piper voice (about 60 MB) unless it is already here."""
+    os.makedirs(PIPER_DIR, exist_ok=True)
+    for ext in (".onnx.json", ".onnx"):
+        path = os.path.join(PIPER_DIR, name + ext)
+        if os.path.exists(path):
+            continue
+        fd, tmp = tempfile.mkstemp(dir=PIPER_DIR, suffix=".part")
+        try:
+            with os.fdopen(fd, "wb") as f, urllib.request.urlopen(voice_url(name) + ext[5:], timeout=60) as r:
+                shutil.copyfileobj(r, f)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+
+
+def set_voice(arg):
+    arg = arg.lower().translate(str.maketrans("ąćęłńóśźż", "acelnoszz"))  # "żeński" -> "zenski"
+    if arg and arg not in VOICE_LIST and arg not in PIPER_EN_LIST:
+        sys.exit("No such voice. Polish and English: " + ", ".join(VOICE_LIST)
+                 + ". English for Piper: " + ", ".join(PIPER_EN_LIST) + ".")
+    if arg:
+        english = arg in PIPER_EN_LIST
+        name = PIPER_EN_LIST[arg][0] if english else VOICE_LIST[arg][1]
+        if english or VOICE_LIST[arg][0] == "piper":
+            try:
+                ensure_voice(name)
+                if not english:
+                    ensure_voice(PIPER_EN_LIST[get_voice_en()][0])
+            except OSError as e:
+                sys.exit(f"Could not download the voice {name}: {e}")
+        with open(VOICE_EN_FILE if english else VOICEFILE, "w") as f:
             f.write(arg)
-    elif arg:
-        print("Engine: piper or edge")
-        return
-    print(f"Engine: {get_engine()}")
+    en = PIPER_EN_LIST[get_voice_en()][1]
+    print(f"Voice: {VOICE_LIST[get_voice()][3]} ("
+          + ("Microsoft, online)" if get_engine() == "edge" else f"Piper, local; English: {en})"))
 
 
-def piper_ready():
-    """True when the Piper server answers; otherwise starts it in the background (ready in ~3 s)."""
-    try:
-        urllib.request.urlopen(PIPER_URL + "info", timeout=0.5).close()
-        return True
-    except Exception:
+def piper_ready(wait=0):
+    """True when the Piper server answers. Otherwise starts it and waits up to `wait` seconds (it needs about 3)."""
+    deadline = time.time() + wait
+    while True:
+        try:
+            urllib.request.urlopen(PIPER_URL + "info", timeout=0.5).close()
+            return True
+        except Exception:
+            pass
         python = os.path.join(VENV, "bin/python")
-        if not os.path.exists(python):
+        voice = model("pl") if get_engine() == "piper" else VOICE_LIST["justyna"][1]
+        if not os.path.exists(python) or not os.path.exists(os.path.join(PIPER_DIR, voice + ".onnx")):
             return False
-        if subprocess.run(["pgrep", "-f", "piper.http_server"], capture_output=True).returncode == 0:
-            return False  # already starting (loading the model)
-        subprocess.Popen(
-            [python, "-m", "piper.http_server",
-             "--host", "127.0.0.1", "--port", str(PIPER_PORT), "-m", PIPER_VOICES["en"]],
-            cwd=PIPER_DIR,  # the server looks for voices here
-            start_new_session=True,  # own process group: "speak.py stop" does not kill it
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return False
+        if subprocess.run(["pgrep", "-f", PIPER_SERVER], capture_output=True).returncode != 0:
+            subprocess.Popen(
+                [python, "-m", *PIPER_SERVER.split(), "-m", voice],
+                cwd=PIPER_DIR,  # the server looks for voices here
+                start_new_session=True,  # own process group: "speak.py stop" does not kill it
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if time.time() >= deadline:
+            return False
+        time.sleep(0.3)
 
 
-def piper_save(lang, text, path, timeout=15):
-    body = json.dumps({"text": text, "voice": PIPER_VOICES[lang], "length_scale": 1 / get_rate()})
+def piper_save(text, path, voice, timeout=15):
+    body = json.dumps({"text": text, "voice": voice, "length_scale": 1 / get_rate()})
     req = urllib.request.Request(PIPER_URL + "synthesize", body.encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r, open(path, "wb") as f:
         f.write(r.read())
@@ -247,12 +344,12 @@ async def speak_queue(chunks, qdir, engine):
         async with sem:
             tmp = os.path.join(qdir, f"{i:03d}.part")
             if engine == "piper":
-                await asyncio.to_thread(piper_save, lang, text, tmp)
+                await asyncio.to_thread(piper_save, text, tmp, model(lang))
             else:
-                await edge_tts.Communicate(text, EDGE_VOICES[lang], rate=f"{round((get_rate() - 1) * 100):+d}%").save(tmp)
+                await edge_tts.Communicate(text, model(lang), rate=edge_rate()).save(tmp)
             os.rename(tmp, os.path.join(qdir, f"{i:03d}.{ext}"))
 
-    # the first chunk before the player starts: a broken engine fails right away and the next one takes over
+    # the first chunk before the player starts: a broken engine fails right away and Windows voices take over
     first = asyncio.create_task(synth(0, *chunks[0]))
     player = start_player(qdir, ext)
     try:
@@ -292,13 +389,13 @@ def main():
         switch(cmd)
         if cmd == "status":
             set_speed("")
-            set_engine("")
+            set_voice("")
         return
     if cmd == "speed":
         set_speed(arg)
         return
-    if cmd == "engine":
-        set_engine(arg)
+    if cmd == "voice":
+        set_voice(arg)
         return
     if cmd == "repeat":
         time.sleep(0.5)  # the "stop" hook starts in parallel with the same prompt: let it finish first
@@ -321,23 +418,21 @@ def main():
         print("read-aloud plays audio through Windows and needs WSL2", file=sys.stderr)
         return
     stop()  # never two readings at once
-    os.setsid()  # own process group: "speak.py stop" kills synthesis and playback together
+    if os.getpgrp() != os.getpid():
+        os.setsid()  # own process group: "speak.py stop" kills synthesis and playback together
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
     qdir = tempfile.mkdtemp(prefix="queue-", dir=HOME)
     try:
         chunks = chunked(segments(text))
-        # Piper server still starting? edge-tts reads this answer
-        engines = ["piper", "edge"] if get_engine() == "piper" and piper_ready() else ["edge"]
-        for engine in engines:
-            try:
-                asyncio.run(speak_queue(chunks, qdir, engine))
-                break
-            except Exception:
-                for f in os.listdir(qdir):  # an empty queue for the next engine
-                    os.remove(os.path.join(qdir, f))
-        else:
-            speak_sapi(chunks, qdir)  # no engine worked: Windows voices
+        try:
+            if get_engine() == "piper" and not piper_ready(wait=15):
+                raise RuntimeError("no Piper server")
+            asyncio.run(speak_queue(chunks, qdir, get_engine()))
+        except Exception:  # Windows voices, never Microsoft's servers when a local voice was chosen
+            for f in os.listdir(qdir):
+                os.remove(os.path.join(qdir, f))
+            speak_sapi(chunks, qdir)
     finally:
         shutil.rmtree(qdir, ignore_errors=True)
         try:
