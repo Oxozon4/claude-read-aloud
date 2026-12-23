@@ -1,3 +1,5 @@
+![read-aloud: a kitchen counter where slices of a carrot form a sound wave next to a laptop. “Hey Claude, run the tests, over and out.”](docs/banner.png)
+
 # read-aloud: a conversation with Claude Code, in Polish and English
 
 *Po polsku: [README.pl.md](README.pl.md)*

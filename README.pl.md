@@ -1,3 +1,5 @@
+![read-aloud: blat kuchenny, plasterki marchewki układają się w falę dźwiękową obok laptopa](docs/banner.png)
+
 # read-aloud: rozmowa z Claude Code po polsku i angielsku
 
 *In English: [README.md](README.md)*
