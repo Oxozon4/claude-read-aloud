@@ -7,7 +7,7 @@ Plugin do Claude Code dla osób, które wolą słuchać niż czytać. Mówisz **
 | System | Czytanie na głos | „hej Claude” |
 |---|---|---|
 | WSL2 na Windowsie | tak | tak |
-| Zwykły Linux | tak, ale klawisz go nie przerywa | nie, zamiast tego `/voice tap` w Claude Code |
+| Zwykły Linux | tak, ale skróty trzeba [ustawić samemu](INSTALL.md#plain-linux), a inne klawisze nie przerywają | nie, zamiast tego `/voice tap` w Claude Code |
 | Windows bez WSL (PowerShell) | nie, [uruchom Claude Code w WSL2](INSTALL.md#native-windows) | nie |
 | macOS | nie | nie |
 
@@ -28,7 +28,10 @@ Claude poprosi Cię o krok z hasłem `sudo`, język dyktowania i wybór głosu. 
 | „hej Claude” | sygnał i start dyktowania |
 | „… koniec” i chwila ciszy | koniec dyktowania, wiadomość idzie do Claude |
 | Ctrl+Alt+H | start dyktowania (przerywa też czytanie) albo jego koniec |
-| dowolny klawisz w terminalu | przerywa czytanie |
+| Ctrl+Alt+P | pauza i wznowienie; w czasie pauzy możesz pisać i mówić „hej Claude” |
+| Ctrl+Alt+strzałka w prawo | przeskakuje do następnego fragmentu (kilka zdań, do ok. 400 znaków) |
+| Ctrl+Alt+strzałka w lewo | czyta fragment od nowa, a na jego początku cofa do poprzedniego |
+| dowolny inny klawisz w terminalu | przerywa czytanie |
 | „komenda powtórz” | czyta ostatnią odpowiedź jeszcze raz |
 | „komenda czytaj szybkość 1,5” | zmienia szybkość głosem |
 

@@ -7,7 +7,7 @@ A Claude Code plugin for people who think better by ear. Say **"hej Claude"**, d
 | System | Reading aloud | "hej Claude" |
 |---|---|---|
 | WSL2 on Windows | yes | yes |
-| Plain Linux | yes, but a key press does not stop it | no, use Claude Code's `/voice tap` |
+| Plain Linux | yes, but the shortcuts need [setting up](INSTALL.md#plain-linux) and other keys do not stop it | no, use Claude Code's `/voice tap` |
 | Native Windows (PowerShell) | no, [run Claude Code in WSL2](INSTALL.md#native-windows) | no |
 | macOS | no | no |
 
@@ -28,7 +28,10 @@ It will ask you to run one `sudo` command and to choose the dictation language a
 | "hej Claude" | beep, dictation starts |
 | "... koniec" and a short pause | dictation ends and the message is sent |
 | Ctrl+Alt+H | starts dictation (also stops the reading), or ends it |
-| any key in the terminal | stops the reading |
+| Ctrl+Alt+P | pauses the reading, or goes on; while paused you can type and say "hej Claude" |
+| Ctrl+Alt+Right | skips to the next part (a few sentences, up to about 400 characters) |
+| Ctrl+Alt+Left | reads this part again; right at its start, the previous one |
+| any other key in the terminal | stops the reading |
 | "slash repeat" / "komenda powtórz" | reads the last answer again |
 | "slash read off", "komenda czytaj szybkość 1,5" | changes the settings by voice |
 | "slash resume" | reads the list of earlier sessions |
@@ -44,7 +47,7 @@ It will ask you to run one `sudo` command and to choose the dictation language a
 | `/read-aloud:repeat` | reads the last answer again |
 | `/read-aloud:listen` | "hej Claude" on or off (off by default) |
 
-You do not have to listen to the end: start answering whenever you have heard enough. Sending a message stops the reading. Two pages (3,600 characters) take about 3 minutes at speed 1.3.
+You do not have to listen to the end: start answering whenever you have heard enough. Sending a message stops the reading, also a paused one. A pause ends by itself after 30 minutes on WSL2. Two pages (3,600 characters) take about 3 minutes at speed 1.3.
 
 ## What leaves your computer
 

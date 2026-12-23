@@ -3,7 +3,8 @@
 "koniec" plus a short pause lets go, and the message sends itself (voice.autoSubmit).
 Ctrl+Alt+H works like "hej Claude" and also stops the reading; while dictating it works like "koniec".
 
-The microphone is open only while a terminal or editor window is active and nothing is being read aloud.
+The microphone is open only while a terminal or editor window is active and nothing is being read aloud
+(a paused reading does not count).
 The wake phrase is recognised on this computer (Vosk). One process serves all
 Claude Code sessions and ends with the last of them.
 
@@ -14,7 +15,7 @@ Usage:
   listen.py run           - listens in the foreground until Ctrl+C (for debugging)
 Off by default.
 """
-import contextlib, fcntl, json, os, shutil, signal, subprocess, sys, time
+import contextlib, fcntl, glob, json, os, shutil, signal, subprocess, sys, time
 
 HOME = os.environ.get("READ_ALOUD_HOME") or os.path.expanduser("~/.claude/read-aloud")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -216,7 +217,7 @@ def run(with_sessions):
                     pressed_at = now
                     if os.path.exists(SPEAK_PID):  # the voice cannot do it: the microphone is closed while reading
                         subprocess.run(["python3", os.path.join(HERE, "speak.py"), "stop"])
-                speaking = os.path.exists(SPEAK_PID)
+                speaking = os.path.exists(SPEAK_PID) and not glob.glob(os.path.join(HOME, "queue-*", "paused"))
                 active = helper.fg() and not speaking
                 if dictating and (not active or now - heard > SILENCE_LIMIT):
                     helper.send("release"); helper.send("beep_off")

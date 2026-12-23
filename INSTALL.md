@@ -91,7 +91,8 @@ Hooks load at the start of a session. Tell the user to close Claude Code, open i
 
 1. Say **"hej Claude"**, wait for the beep, say **"opowiedz mi krótko, co potrafisz, koniec"**. The message sends itself. If the phrase is not picked up, press **Ctrl+Alt+H** instead, and again to finish.
 2. Listen to the answer.
-3. Press any key during the reading: it stops.
+3. During the reading press Ctrl+Alt+P: it pauses, and goes on after the second press. Ctrl+Alt+Right skips ahead, Ctrl+Alt+Left goes back.
+4. Press any other key during the reading: it stops.
 
 Tell them the three commands to remember: `/read-aloud:read`, `/read-aloud:listen` and `/read-aloud:read voices`.
 
@@ -108,7 +109,7 @@ What is different: "hej Claude", "koniec" and Ctrl+Alt+H are missing, and a key 
    python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/speak.py on
    echo "Cześć! Czytanie na głos działa. And this is the English voice." | python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/speak.py say
    ```
-5. **USER**: to stop the reading before dictating, add a keyboard shortcut in the desktop settings (GNOME: Settings → Keyboard → Custom Shortcuts) that runs this, with the full home path instead of `~`:
+5. **USER**: to control the reading, add keyboard shortcuts in the desktop settings (GNOME: Settings → Keyboard → Custom Shortcuts), with the full home path instead of `~`. Stop it before dictating. The same command with `pause`, `next` and `back` instead of `stop` pauses or goes on, skips ahead and goes back:
 
    ```
    python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/speak.py stop
@@ -140,6 +141,7 @@ Their projects on `C:` are under `/mnt/c/`, but file access there is slower; pro
 | "hej Claude" does nothing | The terminal window must be active and nothing may be read at that moment. Look at `~/.claude/read-aloud/listen.log`. |
 | The beep plays, but no dictation starts | Hold the space bar by hand. If that does not dictate either, run `/voice hold` and read its message. |
 | Dictation types nonsense | Wrong language, see step 5. |
+| Ctrl+Alt+P or an arrow does nothing | Another program uses that shortcut. Close it or change its shortcut; the rest of the plugin works. |
 | Ctrl+Alt+H does nothing | Another program uses the shortcut; `listen.log` says so. |
 
 ## Update and uninstall

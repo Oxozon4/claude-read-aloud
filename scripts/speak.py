@@ -8,6 +8,7 @@ On plain Linux it runs in speak-player.sh (ffplay): no key detection and no Wind
 Usage:
   speak.py          - Stop hook: JSON on stdin, reads the answer (only when switched on)
   speak.py stop     - stops the current reading (UserPromptSubmit hook)
+  speak.py pause|next|back - pauses or goes on, skips a part, repeats a part (for keyboard shortcuts)
   speak.py repeat   - reads the last answer again
   speak.py say      - reads the text on stdin, even when reading is off
   speak.py on|off|toggle|status
@@ -88,7 +89,9 @@ don ve ll re d s t""".split())  # last line: the endings of "don't", "I've", "I'
 def stop():
     try:
         with open(PIDFILE) as f:
-            os.killpg(int(f.read().strip()), signal.SIGTERM)
+            group = int(f.read().strip())
+        os.killpg(group, signal.SIGTERM)
+        os.killpg(group, signal.SIGCONT)  # a player paused with SIGSTOP gets the first signal only now
     except Exception:
         pass
     try:
@@ -97,6 +100,18 @@ def stop():
         pass
     for d in glob.glob(os.path.join(HOME, "queue-*")):
         shutil.rmtree(d, ignore_errors=True)
+
+
+def control(cmd):
+    """Passes pause, next or back to the player that is reading now."""
+    queues = glob.glob(os.path.join(HOME, "queue-*"))
+    if not queues:
+        print("Nothing is being read")
+    for d in queues:
+        tmp = os.path.join(d, "cmd.part")
+        with open(tmp, "w") as f:
+            f.write(cmd)
+        os.replace(tmp, os.path.join(d, "cmd"))
 
 
 def switch(cmd):
@@ -389,6 +404,9 @@ def main():
     arg = sys.argv[2] if len(sys.argv) > 2 else ""
     if cmd == "stop":
         stop()
+        return
+    if cmd in ("pause", "next", "back"):
+        control(cmd)
         return
     if cmd in ("on", "off", "toggle", "status"):
         switch(cmd)
