@@ -87,6 +87,16 @@ class EndWord(unittest.TestCase):
         for lang, text in (("pl", "na koniec dnia"), ("en", "over and out of it"), ("en", "moreover and out"), ("en", "put it at the end"), ("pl", "over and out"), ("en", "")):
             self.assertFalse(listen.is_end(lang, text), text)
 
+    def test_commands_need_the_whole_phrase_and_the_switch(self):
+        sys.path.insert(0, SCRIPTS)
+        import listen
+        for ended, control, expected in (
+                ({"pl": "klaudia pauza", "en": "[unk]"}, True, "pause"), ({"en": "claude next"}, True, "next"),
+                ({"pl": "claude powtórz"}, True, "repeat"), ({"pl": "claude pauza"}, False, None),
+                ({"pl": "[unk] claude stop"}, True, None), ({"en": "claude dalej"}, True, None),
+                ({"en": "hey claude"}, False, "wake"), ({}, True, None)):
+            self.assertEqual(listen.heard_command(ended, control), expected, ended)
+
 
 if __name__ == "__main__":
     unittest.main()

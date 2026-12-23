@@ -53,6 +53,22 @@ You do not have to listen to the end: start answering whenever you have heard en
 
 Local voices download when you first listen to them or choose them. `setup.sh --all-voices` gets all of them at once (about 900 MB).
 
+### Hands busy? Control the reading by voice (experimental)
+
+`/read-aloud:listen control on` keeps the microphone open while an answer is read, for these phrases only:
+
+| Polish | English | |
+|---|---|---|
+| "Claude pauza" | "Claude pause" | pauses |
+| "Claude dalej" | "Claude resume" | goes on |
+| "Claude następny" | "Claude next" | next part |
+| "Claude cofnij" | "Claude back" | this part again, or the previous one |
+| "Claude stop" | "Claude stop" | ends the reading |
+| "Claude powtórz" | "Claude repeat" | reads the whole last answer again, also later |
+| "hej Claude" | "hey Claude" | pauses and starts dictation |
+
+Use headphones: through speakers the reader drowns you out and can even call itself. The terminal window must be active.
+
 ## What leaves your computer
 
 - **"hej Claude"** is recognised locally (Vosk). While listening is on, the microphone is open only when a terminal or editor window is active and nothing is being read.

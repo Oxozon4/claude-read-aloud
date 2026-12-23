@@ -8,8 +8,12 @@ The microphone is open only while a terminal or editor window is active and noth
 The wake phrase is recognised on this computer (Vosk). One process serves all
 Claude Code sessions and ends with the last of them.
 
+With "control on" the microphone also stays open while an answer is read, for "Claude pauza / dalej / następny / cofnij /
+stop / powtórz" (pause / resume / next / back / stop / repeat), and "hej Claude" pauses the reading and starts dictation.
+
 Usage:
   listen.py on|off|toggle|status
+  listen.py control on|off - spoken control of the reading
   listen.py start         - SessionStart hook: notes the session, starts listening in the background (when switched on)
   listen.py stop          - stops the process until the next session starts
   listen.py run           - listens in the foreground until Ctrl+C (for debugging)
@@ -21,6 +25,7 @@ HOME = os.environ.get("READ_ALOUD_HOME") or os.path.expanduser("~/.claude/read-a
 HERE = os.path.dirname(os.path.abspath(__file__))
 ON = os.path.join(HOME, "listen.on")
 PIDFILE = os.path.join(HOME, "listen.pid")
+CONTROL_ON = os.path.join(HOME, "listen.control")
 SESSIONS = os.path.join(HOME, "sessions")
 LOG = os.path.join(HOME, "listen.log")
 SPEAK_PID = os.path.join(HOME, "speak.pid")
@@ -33,6 +38,42 @@ WAKE = {"pl": ["hej claude", "hey claude", "hej klaudia", "hey klaudia", "hej kl
 END = {"pl": "koniec", "en": "over and out"}
 SILENCE_LIMIT = 60  # s of silence: a safety net when "koniec" is missed; speaking itself has no limit
 RATE = 16000
+
+
+CONTROL = {
+    "pl": {f"{name} {word}": cmd for name in ("claude", "klaudia") for word, cmd in {
+        "pauza": "pause", "dalej": "resume", "następny": "next", "cofnij": "back", "stop": "stop", "powtórz": "repeat"}.items()},
+    "en": {f"claude {word}": word for word in ("pause", "resume", "next", "back", "stop", "repeat")},
+}
+
+
+def heard_command(ended, control):
+    """What a set of ended phrases asks for: "wake", a value of CONTROL, or None. Only a whole phrase counts."""
+    for lang, text in ended.items():
+        if text in WAKE[lang]:
+            return "wake"
+        if control and text in CONTROL[lang]:
+            return CONTROL[lang][text]
+    return None
+
+
+def reading_state():
+    """None, "reading" or "paused"."""
+    if not os.path.exists(SPEAK_PID):
+        return None
+    return "paused" if glob.glob(os.path.join(HOME, "queue-*", "paused")) else "reading"
+
+
+def control_reading(cmd):
+    state = reading_state()
+    speak = ["python3", os.path.join(HERE, "speak.py")]
+    if cmd == "repeat":  # also when nothing is being read; it goes on by itself
+        subprocess.Popen([*speak, "repeat"], start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif cmd == "stop":
+        subprocess.run([*speak, "stop"])
+    elif cmd in ("next", "back") or (cmd, state) in (("pause", "reading"), ("resume", "paused")):
+        subprocess.run([*speak, "pause" if cmd == "resume" else cmd], stdout=subprocess.DEVNULL)
 
 
 def is_end(lang, text):
@@ -198,7 +239,9 @@ def run(with_sessions):
     models = {lang: vosk.Model(path) for lang, path in MODELS.items()}
 
     def wake_recognizers():
-        return {lang: vosk.KaldiRecognizer(m, RATE, json.dumps(sorted({w for p in WAKE[lang] for w in p.split()}) + ["[unk]"]))
+        return {lang: vosk.KaldiRecognizer(m, RATE, json.dumps(
+                    sorted({w for p in [*WAKE[lang], *(CONTROL[lang] if control else [])] for w in p.split()}) + ["[unk]"],
+                    ensure_ascii=False))
                 for lang, m in models.items()}
 
     def phrases(data):
@@ -206,8 +249,10 @@ def run(with_sessions):
         return {lang: json.loads(r.Result()).get("text", "") for lang, r in recs.items() if r.AcceptWaveform(data)}
 
     helper, mic = Helper(), Mic()
+    control = os.path.exists(CONTROL_ON)
     recs = wake_recognizers()
     dictating, heard, last_check, active = False, 0.0, 0.0, False
+    deaf_until = 0.0
     pressed_at = 0.0  # when the shortcut was pressed; valid for 2 s, so it cannot fire later in another window
     log("start")
     try:
@@ -228,9 +273,13 @@ def run(with_sessions):
                     pressed_at = now
                     if os.path.exists(SPEAK_PID):  # the voice cannot do it: the microphone is closed while reading
                         subprocess.run(["python3", os.path.join(HERE, "speak.py"), "stop"])
-                speaking = os.path.exists(SPEAK_PID) and not glob.glob(os.path.join(HOME, "queue-*", "paused"))
-                active = helper.fg() and not speaking
-                if dictating and (not active or now - heard > SILENCE_LIMIT):
+                state = reading_state()
+                if os.path.exists(CONTROL_ON) != control and not dictating:
+                    control = not control
+                    recs = wake_recognizers()
+                in_front = helper.fg()
+                active = in_front and (control or state != "reading")
+                if dictating and (not in_front or state == "reading" or now - heard > SILENCE_LIMIT):
                     helper.send("release"); helper.send("beep_off")
                     dictating = False
                     recs = wake_recognizers()
@@ -250,15 +299,28 @@ def run(with_sessions):
                 # The grammar knows only the wake words, so it turns any loud sentence into "hej hey klaudia...".
                 # So the wake phrase must be the whole phrase between two pauses, not a part of running speech.
                 ended = phrases(data)
-                text = next((t for lang, t in ended.items() if t in WAKE[lang]), None)
-                if not text:
+                # both models hear "Claude stop", one a moment later: the echo of a command is not a second one
+                cmd = heard_command(ended, control) if now >= deaf_until else None
+                if not cmd:
                     for lang, t in ended.items():
-                        if any(w in t for w in WAKE[lang]):
+                        if any(w in t for w in (*WAKE[lang], *(CONTROL[lang] if control else ()))):
                             log(f"rejected: {t!r}")
+                elif cmd != "wake":
+                    log(f"command: {cmd} ({reading_state()})")
+                    control_reading(cmd)
+                    recs = wake_recognizers()
+                    deaf_until = time.time() + 1.5
+                    continue
                 by_key = now - pressed_at < 2
-                if by_key or text:
+                if by_key or cmd:
+                    if reading_state() == "reading":  # with control on: the reading waits while you dictate
+                        control_reading("pause")
+                        for _ in range(20):
+                            if reading_state() != "reading":
+                                break
+                            time.sleep(0.05)
                     pressed_at = 0.0
-                    log("shortcut Ctrl+Alt+H" if by_key else f"wake phrase: {text!r}")
+                    log("shortcut Ctrl+Alt+H" if by_key else f"wake phrase: {[t for t in ended.values() if t]}")
                     helper.send("beep_on")
                     time.sleep(0.25)
                     helper.send("hold")
@@ -309,6 +371,12 @@ def main():
         main()
     elif cmd == "status":
         status()
+    elif cmd == "control":
+        if sys.argv[2:] == ["on"]:
+            open(CONTROL_ON, "w").close()
+        elif sys.argv[2:] == ["off"] and os.path.exists(CONTROL_ON):
+            os.remove(CONTROL_ON)
+        print("Spoken control while reading: " + ("ON" if os.path.exists(CONTROL_ON) else "OFF"))
     elif cmd == "start":
         start()
     elif cmd == "stop":
