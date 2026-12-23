@@ -28,7 +28,8 @@ FOR_THE_EAR = (
     "full sentences, the most important first. Avoid tables, long lists, paths and symbols. Code blocks are not read "
     "out: when the user needs one, say in a sentence what it does. This is only about the form of the answer: do the "
     "work as thoroughly as usual, and never drop a warning or a failure to be brief. The user's own instructions on "
-    "format and length come first, and so does a table or a list they ask for."
+    "format and length come first, and so does a table or a list they ask for. A closing \"koniec\" or \"roger\" in their "
+    "message only ended the dictation."
 )
 
 
@@ -115,6 +116,7 @@ def command(data):
         return
     t = text.lower()
     t = re.sub(r"\bspacj[aię]\b", " ", t)       # some people say "spacja" (space)
+    t = re.sub(r"[\s.,!?…]+(koniec|roger)[\s.,!?…]*$", "", t)  # the word that ended the dictation
     t = re.sub(r"[!?…]+$|\.$", "", t).strip()   # full stop added by dictation
     t = re.sub(r"\s+", " ", t)
     if t in ("/repeat", "/read-aloud:repeat"):

@@ -78,5 +78,15 @@ class Sessions(unittest.TestCase):
         self.assertNotEqual(self.listener(), str(os.getpid()))
 
 
+class EndWord(unittest.TestCase):
+    def test_only_the_last_word_in_its_own_language_ends_dictation(self):
+        sys.path.insert(0, SCRIPTS)
+        import listen
+        self.assertTrue(listen.is_end("pl", "dodaj test koniec"))
+        self.assertTrue(listen.is_end("en", "please add a test roger"))
+        for lang, text in (("pl", "na koniec dnia"), ("en", "ask roger about it"), ("en", "put it at the end"), ("pl", "roger"), ("en", "")):
+            self.assertFalse(listen.is_end(lang, text), text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Hands-free dictation for Claude Code: "hej Claude" holds the space bar down (Claude Code's own dictation),
-"koniec" plus a short pause lets go, and the message sends itself (voice.autoSubmit).
+"""Hands-free dictation for Claude Code: "hej Claude" or "hey Claude" holds the space bar down (Claude Code's own
+dictation), "koniec" or "roger" plus a short pause lets go, and the message sends itself (voice.autoSubmit).
 Ctrl+Alt+H works like "hej Claude" and also stops the reading; while dictating it works like "koniec".
 
 The microphone is open only while a terminal or editor window is active and nothing is being read aloud
@@ -24,13 +24,19 @@ PIDFILE = os.path.join(HOME, "listen.pid")
 SESSIONS = os.path.join(HOME, "sessions")
 LOG = os.path.join(HOME, "listen.log")
 SPEAK_PID = os.path.join(HOME, "speak.pid")
-MODEL = os.path.join(HOME, "vosk-model-small-pl-0.22")
+# A Polish and an English model listen side by side: each knows its own words and accents.
+MODELS = {"pl": os.path.join(HOME, "vosk-model-small-pl-0.22"), "en": os.path.join(HOME, "vosk-model-small-en-us-0.15")}
 VENV_PY = os.path.join(HOME, "venv/bin/python")
 
-WAKE = ["hej claude", "hey claude", "hej klaudia", "hey klaudia", "hej klaudiusz"]
-END = "koniec"
+WAKE = {"pl": ["hej claude", "hey claude", "hej klaudia", "hey klaudia", "hej klaudiusz"], "en": ["hey claude"]}
+# "roger" as on the radio. Not "end": it sounds like "and", and ordinary sentences end with it.
+END = {"pl": "koniec", "en": "roger"}
 SILENCE_LIMIT = 60  # s of silence: a safety net when "koniec" is missed; speaking itself has no limit
 RATE = 16000
+
+
+def is_end(lang, text):
+    return text.split()[-1:] == [END[lang]]
 
 
 def log(msg):
@@ -189,13 +195,18 @@ def run(with_sessions):
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
-    model = vosk.Model(MODEL)
-    wake_words = sorted({w for p in WAKE for w in p.split()})
-    def recognizer(words):
-        return vosk.KaldiRecognizer(model, RATE, json.dumps(words + ["[unk]"], ensure_ascii=False))
+    models = {lang: vosk.Model(path) for lang, path in MODELS.items()}
+
+    def wake_recognizers():
+        return {lang: vosk.KaldiRecognizer(m, RATE, json.dumps(sorted({w for p in WAKE[lang] for w in p.split()}) + ["[unk]"]))
+                for lang, m in models.items()}
+
+    def phrases(data):
+        """Phrases that ended (a short silence) in this piece of sound, per language."""
+        return {lang: json.loads(r.Result()).get("text", "") for lang, r in recs.items() if r.AcceptWaveform(data)}
 
     helper, mic = Helper(), Mic()
-    rec = recognizer(wake_words)
+    recs = wake_recognizers()
     dictating, heard, last_check, active = False, 0.0, 0.0, False
     pressed_at = 0.0  # when the shortcut was pressed; valid for 2 s, so it cannot fire later in another window
     log("start")
@@ -211,7 +222,7 @@ def run(with_sessions):
                 if hot and dictating:  # a second Ctrl+Alt+H ends dictation instead of "koniec"
                     helper.send("release"); helper.send("beep_off")
                     dictating = False
-                    rec = recognizer(wake_words)
+                    recs = wake_recognizers()
                     log("dictation ended (shortcut)")
                 elif hot and helper.fg():
                     pressed_at = now
@@ -222,7 +233,7 @@ def run(with_sessions):
                 if dictating and (not active or now - heard > SILENCE_LIMIT):
                     helper.send("release"); helper.send("beep_off")
                     dictating = False
-                    rec = recognizer(wake_words)
+                    recs = wake_recognizers()
                     log("dictation cut off (window change, reading or silence)")
                 if active:
                     mic.open()
@@ -238,11 +249,14 @@ def run(with_sessions):
             if not dictating:
                 # The grammar knows only the wake words, so it turns any loud sentence into "hej hey klaudia...".
                 # So the wake phrase must be the whole phrase between two pauses, not a part of running speech.
-                text = json.loads(rec.Result()).get("text", "") if rec.AcceptWaveform(data) else ""
-                if text not in WAKE and any(w in text for w in WAKE):
-                    log(f"rejected: {text!r}")
+                ended = phrases(data)
+                text = next((t for lang, t in ended.items() if t in WAKE[lang]), None)
+                if not text:
+                    for lang, t in ended.items():
+                        if any(w in t for w in WAKE[lang]):
+                            log(f"rejected: {t!r}")
                 by_key = now - pressed_at < 2
-                if by_key or text in WAKE:
+                if by_key or text:
                     pressed_at = 0.0
                     log("shortcut Ctrl+Alt+H" if by_key else f"wake phrase: {text!r}")
                     helper.send("beep_on")
@@ -250,17 +264,16 @@ def run(with_sessions):
                     helper.send("hold")
                     dictating, heard = True, time.time()
                     # full recognition: "na koniec dnia..." does not end it, only "...koniec" plus silence
-                    rec = vosk.KaldiRecognizer(model, RATE)
+                    recs = {lang: vosk.KaldiRecognizer(m, RATE) for lang, m in models.items()}
             else:
-                if rec.AcceptWaveform(data):  # end of a phrase (a short silence)
-                    words = json.loads(rec.Result()).get("text", "").split()
-                    if words:
-                        heard = time.time()
-                    if words and words[-1] == END:
-                        helper.send("release"); helper.send("beep_off")
-                        dictating = False
-                        rec = recognizer(wake_words)
-                        log("dictation ended")
+                ended = phrases(data)
+                if any(ended.values()):
+                    heard = time.time()
+                if any(is_end(lang, t) for lang, t in ended.items()):
+                    helper.send("release"); helper.send("beep_off")
+                    dictating = False
+                    recs = wake_recognizers()
+                    log("dictation ended")
     finally:
         try:
             helper.send("release")
@@ -280,7 +293,7 @@ def main():
     if cmd in ("on", "toggle") and not shutil.which("powershell.exe"):
         sys.exit('"hej Claude" works only on WSL2. Here use Claude Code\'s own dictation: /voice tap')
     if cmd == "on":
-        if not os.path.exists(VENV_PY) or not os.path.isdir(MODEL):
+        if not os.path.exists(VENV_PY) or not all(map(os.path.isdir, MODELS.values())):
             sys.exit("Run setup.sh first")
         open(ON, "w").close()
         start()

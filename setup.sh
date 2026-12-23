@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # One-time setup, safe to run again: checks the system, makes a Python venv (Piper, edge-tts, Vosk),
-# downloads the default voices and, on WSL2, the Polish wake-phrase model. About 450 MB in ~/.claude/read-aloud.
+# downloads the default voices and, on WSL2, the wake-phrase models (Polish and English). About 520 MB in ~/.claude/read-aloud.
 # With --all-voices it downloads every Piper voice of the panel, about 900 MB more.
 # On plain Linux only reading aloud works, so the wake-phrase parts are skipped.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOME_DIR="${READ_ALOUD_HOME:-$HOME/.claude/read-aloud}"
 V="$HOME_DIR/venv"
-MODEL=vosk-model-small-pl-0.22
+MODELS="vosk-model-small-pl-0.22 vosk-model-small-en-us-0.15"
 case "${1:-}" in
   "") ALL= ;;
   --all-voices) ALL=1 ;;
@@ -27,7 +27,7 @@ else
 fi
 
 mkdir -p "$HOME_DIR"
-PACKAGES=("piper-tts[http]" edge-tts)
+PACKAGES=("piper-tts[http]<2" edge-tts)  # 2.0 renames the module we start
 [ -z "$WSL" ] || PACKAGES+=(vosk)
 echo "Installing Python packages..."
 # the venv must use the system python3: speak.py runs on it and borrows the venv's packages
@@ -43,21 +43,22 @@ else
 fi
 
 echo "Downloading voices..."
-python3 - "$HERE/scripts" "$HOME_DIR" "${WSL:+$MODEL}" "$ALL" <<'PY'
+python3 - "$HERE/scripts" "$HOME_DIR" "${WSL:+$MODELS}" "$ALL" <<'PY'
 import io, os, sys, urllib.request, zipfile
 sys.path.insert(0, sys.argv[1])
 import speak
 speak.ensure_voice(speak.VOICE_LIST["justyna"][1])
 speak.ensure_voice(speak.PIPER_EN_LIST["ryan"][0])
-home, model, everything = sys.argv[2:]
+home, models, everything = sys.argv[2:]
 if everything:
     names = [v[1] for v in speak.VOICE_LIST.values() if v[0] == "piper"] + [v[0] for v in speak.PIPER_EN_LIST.values()]
     for i, name in enumerate(names, 1):
         print(f"  {i}/{len(names)} {name}", flush=True)
         speak.ensure_voice(name)
-if model and not os.path.isdir(os.path.join(home, model)):
-    with urllib.request.urlopen(f"https://alphacephei.com/vosk/models/{model}.zip", timeout=120) as r:
-        data = io.BytesIO(r.read())
-    zipfile.ZipFile(data).extractall(home)
+for model in models.split():
+    if not os.path.isdir(os.path.join(home, model)):
+        with urllib.request.urlopen(f"https://alphacephei.com/vosk/models/{model}.zip", timeout=120) as r:
+            data = io.BytesIO(r.read())
+        zipfile.ZipFile(data).extractall(home)
 PY
 echo "OK: setup finished"

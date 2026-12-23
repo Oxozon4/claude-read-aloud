@@ -27,6 +27,7 @@ Claude poprosi Cię o krok z hasłem `sudo`, język dyktowania i wybór głosu. 
 |---|---|
 | „hej Claude” | sygnał i start dyktowania |
 | „… koniec” i chwila ciszy | koniec dyktowania, wiadomość idzie do Claude |
+| po angielsku: „hey Claude” i „… roger” | to samo |
 | Ctrl+Alt+H | start dyktowania (przerywa też czytanie) albo jego koniec |
 | Ctrl+Alt+P | pauza i wznowienie; w czasie pauzy możesz pisać i mówić „hej Claude” |
 | Ctrl+Alt+strzałka w prawo | przeskakuje do następnego fragmentu (kilka zdań, do ok. 400 znaków) |

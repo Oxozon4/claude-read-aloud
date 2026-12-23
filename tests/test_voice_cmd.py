@@ -24,6 +24,11 @@ class VoiceCommands(unittest.TestCase):
         self.assertIn("1.5x", r["reason"])
         self.assertIn("OFF", self.say("slash read off")["reason"])
 
+    def test_the_word_that_ends_dictation_is_not_part_of_the_command(self):
+        for text in ("Slash read status. Koniec.", "slash read status, roger", "Slash read status roger."):
+            self.assertIn("Read aloud: OFF", self.say(text)["reason"], text)
+        self.assertIsNone(self.say("Dodaj test do tego pliku. Koniec."))
+
     def test_repeat_listen_and_resume(self):
         for text in ("/read-aloud:repeat", "Komenda powtórz."):
             self.assertIn("Nothing to repeat", self.say(text)["reason"])
