@@ -4,21 +4,23 @@
 Ctrl+Alt+H works like "hej Claude" and also stops the reading; while dictating it works like "koniec".
 
 The microphone is open only while a terminal or editor window is active and nothing is being read aloud.
-The wake phrase is recognised on this computer (Vosk). The process lives only as long as the Claude Code session.
+The wake phrase is recognised on this computer (Vosk). One process serves all
+Claude Code sessions and ends with the last of them.
 
 Usage:
   listen.py on|off|toggle|status
-  listen.py start         - SessionStart hook: starts listening in the background (when switched on)
-  listen.py stop          - SessionEnd hook
-  listen.py run           - listens in the foreground (for debugging)
+  listen.py start         - SessionStart hook: notes the session, starts listening in the background (when switched on)
+  listen.py stop          - stops the process until the next session starts
+  listen.py run           - listens in the foreground until Ctrl+C (for debugging)
 Off by default.
 """
-import json, os, shutil, signal, subprocess, sys, time
+import contextlib, fcntl, json, os, shutil, signal, subprocess, sys, time
 
 HOME = os.environ.get("READ_ALOUD_HOME") or os.path.expanduser("~/.claude/read-aloud")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ON = os.path.join(HOME, "listen.on")
 PIDFILE = os.path.join(HOME, "listen.pid")
+SESSIONS = os.path.join(HOME, "sessions")
 LOG = os.path.join(HOME, "listen.log")
 SPEAK_PID = os.path.join(HOME, "speak.pid")
 MODEL = os.path.join(HOME, "vosk-model-small-pl-0.22")
@@ -35,37 +37,88 @@ def log(msg):
         f.write(time.strftime("%H:%M:%S ") + msg + "\n")
 
 
+def cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return f.read().decode(errors="ignore").split("\0")
+    except OSError:
+        return []
+
+
 def running_pid():
     try:
-        pid = int(open(PIDFILE).read().strip())
-        os.kill(pid, 0)
-        return pid
-    except Exception:
+        with open(PIDFILE) as f:
+            pid = int(f.read().strip())
+    except (OSError, ValueError):
         return None
+    # after a WSL restart the old number may belong to another program
+    return pid if any(a.endswith("listen.py") for a in cmdline(pid)) else None
+
+
+def is_claude(pid):
+    try:
+        return os.path.basename(cmdline(pid)[0]) == "claude" or "/claude/versions/" in os.readlink(f"/proc/{pid}/exe")
+    except (OSError, IndexError):
+        return False
 
 
 def claude_pid():
     """PID of the Claude Code process that ran the hook (searched among the ancestors)."""
     pid = os.getppid()
     while pid > 1:
+        if is_claude(pid):
+            return pid
         try:
-            argv0 = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")[0].decode(errors="ignore")
-            exe = os.readlink(f"/proc/{pid}/exe")
-            if os.path.basename(argv0) == "claude" or "/claude/versions/" in exe:
-                return pid
-            pid = int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1])
-        except Exception:
+            with open(f"/proc/{pid}/stat") as f:
+                pid = int(f.read().rsplit(")", 1)[1].split()[1])
+        except OSError:
             return None
     return None
 
 
+def sessions():
+    """PIDs of the open Claude Code sessions: one file each, those of closed sessions are removed here."""
+    alive = []
+    for name in os.listdir(SESSIONS):
+        if is_claude(name):
+            alive.append(name)
+        else:
+            try:
+                os.remove(os.path.join(SESSIONS, name))
+            except OSError:
+                pass
+    return alive
+
+
+@contextlib.contextmanager
+def lock():
+    """A session that starts and a listener that ends must not decide at the same moment."""
+    with open(os.path.join(HOME, "listen.lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def start():
-    if not os.path.exists(ON) or running_pid():
-        return
-    owner = claude_pid() or 0
-    subprocess.Popen([VENV_PY, os.path.abspath(__file__), "run", str(owner)],
-                     start_new_session=True, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=open(LOG, "a"))
+    os.makedirs(SESSIONS, exist_ok=True)
+    with lock():
+        owner = claude_pid()
+        if owner:  # also when listening is off: "on" in another session must know about this one
+            open(os.path.join(SESSIONS, str(owner)), "w").close()
+        if not os.path.exists(ON) or running_pid() or not sessions():
+            return
+        with open(LOG, "a") as err:
+            p = subprocess.Popen([VENV_PY, os.path.abspath(__file__), "run", "sessions"], start_new_session=True,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err)
+        with open(PIDFILE, "w") as f:
+            f.write(str(p.pid))
+
+
+def last_session_closed():
+    with lock():
+        if sessions():
+            return False
+        os.remove(PIDFILE)
+        return True
 
 
 def stop():
@@ -83,7 +136,7 @@ def stop():
 
 def status():
     print('Listening for "hej Claude": ' + ("ON" if os.path.exists(ON) else "OFF")
-          + (" (running)" if running_pid() else " (not running)"))
+          + (" (running)" if running_pid() else " (starts with the next Claude Code session)" if os.path.exists(ON) else ""))
 
 
 class Helper:
@@ -129,7 +182,7 @@ class Mic:
             return b""
 
 
-def run(owner):
+def run(with_sessions):
     import vosk
     vosk.SetLogLevel(-1)
     with open(PIDFILE, "w") as f:
@@ -144,14 +197,14 @@ def run(owner):
     rec = recognizer(wake_words)
     dictating, heard, last_check, active = False, 0.0, 0.0, False
     pressed_at = 0.0  # when the shortcut was pressed; valid for 2 s, so it cannot fire later in another window
-    log(f"start (claude pid {owner})")
+    log("start")
     try:
         while True:
             now = time.time()
             if now - last_check > 0.5:
                 last_check = now
-                if owner and not os.path.exists(f"/proc/{owner}"):
-                    log("Claude Code closed, stopping")
+                if with_sessions and last_session_closed():
+                    log("last Claude Code session closed, stopping")
                     return
                 hot = helper.hot()
                 if hot and dictating:  # a second Ctrl+Alt+H ends dictation instead of "koniec"
@@ -247,7 +300,7 @@ def main():
     elif cmd == "stop":
         stop()
     elif cmd == "run":
-        run(int(sys.argv[2]) if len(sys.argv) > 2 else 0)
+        run(sys.argv[2:] == ["sessions"])
 
 
 if __name__ == "__main__":

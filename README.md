@@ -63,13 +63,14 @@ Stop hook ─▶ speak.py: strip Markdown ─▶ split by language ─▶ chunks
 - The first sentence plays while the rest is still being made, so there is no wait for the whole answer.
 - Each sentence is tagged Polish or English and gets the right voice. Code blocks, links, Markdown and file paths are not read out.
 - If the chosen voice fails, Windows voices read instead (WSL2 only). On plain Linux `speak-player.sh` plays the sound with ffplay.
+- While reading is on, a hook asks Claude to write for the ear: the conclusion first, short, no tables. Your own instructions on format come first. To change the wording, edit `FOR_THE_EAR` in `scripts/voice_cmd.py`.
+- One listener serves all open sessions and ends with the last of them.
 - `voice_cmd.py` catches spoken commands before they reach Claude.
 - State, voices and logs are in `~/.claude/read-aloud` (move it with `READ_ALOUD_HOME`).
 
 ## Limits
 
 - The wake phrase and "koniec" are recognised by a Polish model, also when you dictate in English.
-- One listener serves all sessions. Closing any session switches it off; `/read-aloud:listen on` starts it again.
 - Other languages are read with the voice of the surrounding text.
 
 ## Tests

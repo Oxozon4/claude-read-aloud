@@ -41,6 +41,14 @@ class VoiceCommands(unittest.TestCase):
                      "slash resume " + "x" * 200):
             self.assertIsNone(self.say(text), text)
 
+    def test_answers_are_written_for_the_ear_only_while_reading_is_on(self):
+        self.say("slash read on")
+        for text in ("Dodaj test do tego pliku.", "Długa wiadomość. " * 50):
+            self.assertIn("for the ear", self.say(text)["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("hookSpecificOutput", self.say("slash clear"))
+        self.say("slash read off")
+        self.assertIsNone(self.say("Dodaj test do tego pliku."))
+
 
 if __name__ == "__main__":
     unittest.main()

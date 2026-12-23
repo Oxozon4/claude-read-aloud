@@ -8,7 +8,7 @@ A message that starts with "slash" / "ukośnik" / "komenda" / "polecenie" plus a
   - resume      -> lists earlier sessions; "slash resume 2" puts the command in the clipboard
   - a skill     -> asks Claude to run that skill (personal and project skills)
   - a built-in  -> blocks and says it has to be typed
-Everything else passes unchanged.
+Everything else passes. While reading is on, Claude is also asked to write the answer for the ear (FOR_THE_EAR).
 """
 import json, os, re, shutil, subprocess, sys
 
@@ -19,6 +19,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.environ.get("READ_ALOUD_HOME") or os.path.expanduser("~/.claude/read-aloud")
 SPEAK = [sys.executable, os.path.join(HERE, "speak.py")]
 LISTEN = [sys.executable, os.path.join(HERE, "listen.py")]
+
+
+ON = os.path.join(HOME, "on")
+FOR_THE_EAR = (
+    "The read-aloud plugin will read your final answer to the user aloud, so write it for the ear. Start with the "
+    "conclusion in one or two sentences, so they can decide whether to keep listening. Then keep it short, in plain "
+    "full sentences, the most important first. Avoid tables, long lists, paths and symbols. Code blocks are not read "
+    "out: when the user needs one, say in a sentence what it does. This is only about the form of the answer: do the "
+    "work as thoroughly as usual, and never drop a warning or a failure to be brief. The user's own instructions on "
+    "format and length come first, and so does a table or a list they ask for."
+)
 
 
 def skill_dirs(cwd):
@@ -83,6 +94,9 @@ def resume(rest, cwd):
 
 
 def out(obj):
+    extra = obj.get("hookSpecificOutput")
+    if extra and os.path.exists(ON):
+        extra["additionalContext"] = (extra["additionalContext"] + "\n\n" + FOR_THE_EAR).strip()
     print(json.dumps(obj, ensure_ascii=False))
     sys.exit(0)
 
@@ -95,8 +109,7 @@ def repeat():
     out({"decision": "block", "reason": "🎙️ /repeat → Reading the last answer again."})
 
 
-def main():
-    data = json.load(sys.stdin)
+def command(data):
     text = data.get("prompt", "").strip()
     if len(text) > 120:
         return
@@ -149,6 +162,12 @@ def main():
                 "e.g. 'zero trzy' -> 03), as if they had typed the command. If this is clearly a question ABOUT the "
                 "command rather than a call of it, answer normally."
             )}})
+
+
+def main():
+    command(json.load(sys.stdin))  # a recognised command answers and exits
+    if os.path.exists(ON):
+        out({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ""}})
 
 
 if __name__ == "__main__":

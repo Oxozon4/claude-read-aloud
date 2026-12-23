@@ -39,6 +39,8 @@ Claude poprosi Cię o krok z hasłem `sudo`, język dyktowania i wybór głosu. 
 | `/read-aloud:read voices` | panel z odsłuchem głosów i suwakiem szybkości |
 | `/read-aloud:listen` | włącza i wyłącza „hej Claude” (domyślnie wyłączone) |
 
+Gdy czytanie jest włączone, plugin prosi Claude'a, żeby pisał na słuch: najpierw wniosek, krótko, bez tabel. Twoje własne zasady co do formy mają pierwszeństwo.
+
 Nie musisz słuchać do końca: gdy wiesz już dość, zacznij odpowiadać. Dwie strony tekstu (3600 znaków) to ok. 3 minuty przy szybkości 1,3.
 
 ## Prywatność
