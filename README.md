@@ -1,4 +1,4 @@
-# read-aloud: talk to Claude Code and listen to its answers
+# read-aloud: a conversation with Claude Code, in Polish and English
 
 *Po polsku: [README.pl.md](README.pl.md)*
 
@@ -48,6 +48,10 @@ It will ask you to run one `sudo` command and to choose the dictation language a
 | `/read-aloud:listen` | "hej Claude" on or off (off by default) |
 
 You do not have to listen to the end: start answering whenever you have heard enough. Sending a message stops the reading, also a paused one. A pause ends by itself after 30 minutes on WSL2. Two pages (3,600 characters) take about 3 minutes at speed 1.3.
+
+![Voice panel: a speed slider and cards with Microsoft and Piper voices, each with Listen and Choose buttons](docs/panel.png)
+
+Local voices download when you first listen to them or choose them. `setup.sh --all-voices` gets all of them at once (about 900 MB).
 
 ## What leaves your computer
 

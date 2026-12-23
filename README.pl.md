@@ -1,4 +1,4 @@
-# read-aloud: rozmawiaj z Claude Code i słuchaj odpowiedzi
+# read-aloud: rozmowa z Claude Code po polsku i angielsku
 
 *In English: [README.md](README.md)*
 
@@ -45,6 +45,10 @@ Claude poprosi Cię o krok z hasłem `sudo`, język dyktowania i wybór głosu. 
 Gdy czytanie jest włączone, plugin prosi Claude'a, żeby pisał na słuch: najpierw wniosek, krótko, bez tabel. Twoje własne zasady co do formy mają pierwszeństwo.
 
 Nie musisz słuchać do końca: gdy wiesz już dość, zacznij odpowiadać. Dwie strony tekstu (3600 znaków) to ok. 3 minuty przy szybkości 1,3.
+
+![Panel głosów: suwak szybkości i karty głosów Microsoft i Piper z przyciskami odsłuchu i wyboru](docs/panel.png)
+
+Głosy lokalne pobierają się przy pierwszym odsłuchu albo wyborze. `setup.sh --all-voices` pobiera wszystkie naraz (ok. 900 MB).
 
 ## Prywatność
 

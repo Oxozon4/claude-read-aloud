@@ -46,6 +46,8 @@ bash ~/.claude/plugins/marketplaces/read-aloud/setup.sh
 
 Check: the last line is `OK: setup finished`. `MISSING: ...` names what to fix. The script is safe to run again.
 
+This downloads two local voices, Justyna and Ryan. Every other one in the voice panel downloads by itself (about 60 MB) when the user first listens to it or chooses it. **USER**: only if they want all 17 on disk now, for example to switch voices offline, run the script with `--all-voices` (about 900 MB more).
+
 ## 5. Dictation in Claude Code
 
 The plugin presses the space bar; the speech-to-text is Claude Code's own voice dictation. It needs a claude.ai login (not an API key), and the sound goes to Anthropic for transcription.
