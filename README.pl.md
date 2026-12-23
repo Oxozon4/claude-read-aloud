@@ -51,8 +51,22 @@ Nie musisz słuchać do końca: gdy wiesz już dość, zacznij odpowiadać. Dwie
 
 Głosy lokalne pobierają się przy pierwszym odsłuchu albo wyborze. `setup.sh --all-voices` pobiera wszystkie naraz (ok. 900 MB).
 
+### Zajęte ręce? Steruj czytaniem głosem
+
+`/read-aloud:listen control on` (domyślnie wyłączone) zostawia mikrofon otwarty w czasie czytania i słucha tylko tych komend:
+
+| Powiedz | Co się stanie |
+|---|---|
+| „Claude pauza”, „Claude dalej” | pauza i wznowienie |
+| „Claude następny”, „Claude cofnij” | fragment do przodu albo do tyłu |
+| „Claude stop” | koniec czytania |
+| „Claude powtórz” | cała ostatnia odpowiedź od początku |
+| „hej Claude” | pauza i start dyktowania |
+
+Najlepiej w słuchawkach: z głośników lektor zagłusza Twój głos i może sam siebie zawołać. Okno terminala musi być aktywne.
+
 ## Prywatność
 
-- „Hej Claude” rozpoznaje Twój komputer. Mikrofon jest otwarty tylko wtedy, gdy nasłuch jest włączony, aktywne jest okno terminala lub edytora i nic nie jest czytane.
+- „Hej Claude” rozpoznaje Twój komputer. Mikrofon jest otwarty tylko wtedy, gdy nasłuch jest włączony, aktywne jest okno terminala lub edytora i nic nie jest czytane. Po `control on` jest otwarty także w czasie czytania.
 - Dyktowanie to funkcja Claude Code: dźwięk idzie do Anthropic.
 - Głosy Piper (domyślnie Justyna) działają lokalnie. Głosy Microsoft (np. Zofia) dostają przez internet treść każdej odpowiedzi.

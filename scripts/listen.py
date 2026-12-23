@@ -252,7 +252,7 @@ def run(with_sessions):
     control = os.path.exists(CONTROL_ON)
     recs = wake_recognizers()
     dictating, heard, last_check, active = False, 0.0, 0.0, False
-    deaf_until = 0.0
+    last_cmd, last_cmd_at = "", 0.0
     pressed_at = 0.0  # when the shortcut was pressed; valid for 2 s, so it cannot fire later in another window
     log("start")
     try:
@@ -299,8 +299,9 @@ def run(with_sessions):
                 # The grammar knows only the wake words, so it turns any loud sentence into "hej hey klaudia...".
                 # So the wake phrase must be the whole phrase between two pauses, not a part of running speech.
                 ended = phrases(data)
-                # both models hear "Claude stop", one a moment later: the echo of a command is not a second one
-                cmd = heard_command(ended, control) if now >= deaf_until else None
+                cmd = heard_command(ended, control)
+                if cmd == last_cmd and now - last_cmd_at < 1:
+                    continue  # both models hear "Claude stop", one a moment later: that is not a second command
                 if not cmd:
                     for lang, t in ended.items():
                         if any(w in t for w in (*WAKE[lang], *(CONTROL[lang] if control else ()))):
@@ -309,7 +310,7 @@ def run(with_sessions):
                     log(f"command: {cmd} ({reading_state()})")
                     control_reading(cmd)
                     recs = wake_recognizers()
-                    deaf_until = time.time() + 1.5
+                    last_cmd, last_cmd_at = cmd, time.time()
                     continue
                 by_key = now - pressed_at < 2
                 if by_key or cmd:

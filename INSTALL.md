@@ -87,6 +87,12 @@ timeout 3 rec -q -c1 -r 16000 /tmp/read-aloud-mic.wav; sox /tmp/read-aloud-mic.w
 - The maximum amplitude must be above 0. Exactly `0.000000` means that Windows blocks the microphone.
 - `python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/listen.py status` must say `ON (running)`.
 
+**USER**, optional: do they want to control the reading by voice ("Claude pauza", "Claude dalej", ...)? It keeps the microphone open during the reading and works best with headphones. If yes:
+
+```bash
+python3 ~/.claude/plugins/marketplaces/read-aloud/scripts/listen.py control on
+```
+
 ## 8. Restart and try it (**USER**)
 
 Hooks load at the start of a session. Tell the user to close Claude Code, open it again and then:

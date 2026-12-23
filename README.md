@@ -46,6 +46,7 @@ It will ask you to run one `sudo` command and to choose the dictation language a
 | `/read-aloud:read status` | on or off, speed, voice |
 | `/read-aloud:repeat` | reads the last answer again |
 | `/read-aloud:listen` | "hej Claude" on or off (off by default) |
+| `/read-aloud:listen control on` | control the reading by voice, see below |
 
 You do not have to listen to the end: start answering whenever you have heard enough. Sending a message stops the reading, also a paused one. A pause ends by itself after 30 minutes on WSL2. Two pages (3,600 characters) take about 3 minutes at speed 1.3.
 
@@ -53,9 +54,9 @@ You do not have to listen to the end: start answering whenever you have heard en
 
 Local voices download when you first listen to them or choose them. `setup.sh --all-voices` gets all of them at once (about 900 MB).
 
-### Hands busy? Control the reading by voice (experimental)
+### Hands busy? Control the reading by voice
 
-`/read-aloud:listen control on` keeps the microphone open while an answer is read, for these phrases only:
+`/read-aloud:listen control on` keeps the microphone open while an answer is read, for these phrases only (off by default):
 
 | Polish | English | |
 |---|---|---|
@@ -67,11 +68,11 @@ Local voices download when you first listen to them or choose them. `setup.sh --
 | "Claude powtórz" | "Claude repeat" | reads the whole last answer again, also later |
 | "hej Claude" | "hey Claude" | pauses and starts dictation |
 
-Use headphones: through speakers the reader drowns you out and can even call itself. The terminal window must be active.
+Use headphones: through speakers the reader drowns you out and can even call itself. If a command is missed, say it again after a short pause. The terminal window must be active.
 
 ## What leaves your computer
 
-- **"hej Claude"** is recognised locally (Vosk). While listening is on, the microphone is open only when a terminal or editor window is active and nothing is being read.
+- **"hej Claude"** is recognised locally (Vosk). While listening is on, the microphone is open only when a terminal or editor window is active and nothing is being read. With `control on` it is open during the reading too.
 - **Dictation** is Claude Code's own feature: the sound goes to Anthropic.
 - **Piper voices** (default: Justyna) are local. **Microsoft voices** (Zofia, Marek, Ava and others) get the text of every answer over the internet. Opening the voice panel sends only its fixed sample sentence to Microsoft.
 
