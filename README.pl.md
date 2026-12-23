@@ -11,7 +11,7 @@ Plugin do Claude Code dla osób, które wolą słuchać niż czytać. Mówisz **
 | WSL2 na Windowsie | tak | tak |
 | Zwykły Linux | tak, ale skróty trzeba [ustawić samemu](INSTALL.md#plain-linux), a inne klawisze nie przerywają | nie, zamiast tego `/voice tap` w Claude Code |
 | Windows bez WSL (PowerShell) | nie, [uruchom Claude Code w WSL2](INSTALL.md#native-windows) | nie |
-| macOS | nie | nie |
+| macOS | jeszcze nie, [szukam pomocy](https://github.com/Oxozon4/claude-read-aloud/issues) | nie |
 
 Potrzebny Python 3.10+.
 
@@ -23,26 +23,48 @@ Napisz do Claude Code:
 
 Claude poprosi Cię o krok z hasłem `sudo`, język dyktowania i wybór głosu. Ręcznie: te same kroki są w [INSTALL.md](INSTALL.md).
 
-## Używanie
+## Powiedz
 
-| Powiedz albo naciśnij | Co się stanie |
+| Powiedz | Co się stanie |
 |---|---|
 | „hej Claude” | sygnał i start dyktowania |
-| „… koniec” i chwila ciszy | koniec dyktowania, wiadomość idzie do Claude |
-| po angielsku: „hey Claude” i „… over and out” | to samo |
+| „… koniec” | po chwili ciszy koniec dyktowania, wiadomość idzie do Claude |
+| „komenda powtórz” | czyta ostatnią odpowiedź jeszcze raz |
+| „komenda czytaj szybkość 1,5” | zmienia szybkość |
+
+Po angielsku: „hey Claude” i „… over and out”. Zdania z „komenda” dyktujesz, więc zacznij od „hej Claude” i zakończ słowem „koniec”.
+
+### W trakcie czytania
+
+Domyślnie wyłączone, bo mikrofon jest wtedy otwarty także podczas czytania. Włączysz to przez `/read-aloud:listen control on`.
+
+| Powiedz | Co się stanie |
+|---|---|
+| „Claude pauza”, „Claude dalej” | pauza i wznowienie |
+| „Claude następny”, „Claude cofnij” | fragment do przodu albo do tyłu |
+| „Claude stop” | koniec czytania |
+| „Claude powtórz” | cała ostatnia odpowiedź od początku |
+| „hej Claude” | pauza i start dyktowania |
+
+Najlepiej w słuchawkach: z głośników lektor zagłusza Twój głos i może sam siebie zawołać. Gdy komenda nie przejdzie, powtórz ją po krótkiej przerwie. Okno terminala musi być aktywne.
+
+## Albo naciśnij
+
+| Skrót | Co się stanie |
+|---|---|
 | Ctrl+Alt+H | start dyktowania (przerywa też czytanie) albo jego koniec |
 | Ctrl+Alt+P | pauza i wznowienie; w czasie pauzy możesz pisać i mówić „hej Claude” |
 | Ctrl+Alt+strzałka w prawo | przeskakuje do następnego fragmentu (kilka zdań, do ok. 400 znaków) |
 | Ctrl+Alt+strzałka w lewo | czyta fragment od nowa, a na jego początku cofa do poprzedniego |
 | dowolny inny klawisz w terminalu | przerywa czytanie |
-| „komenda powtórz” | czyta ostatnią odpowiedź jeszcze raz |
-| „komenda czytaj szybkość 1,5” | zmienia szybkość głosem |
+
+## Ustawienia
 
 | Wpisz | Co robi |
 |---|---|
 | `/read-aloud:read` | włącza i wyłącza czytanie (domyślnie wyłączone) |
-| `/read-aloud:read speed 1.3` | szybkość od 0,5 do 2 (domyślnie 1,2) |
 | `/read-aloud:read voices` | panel z odsłuchem głosów i suwakiem szybkości |
+| `/read-aloud:read speed 1.3` | szybkość od 0,5 do 2 (domyślnie 1,2) |
 | `/read-aloud:listen` | włącza i wyłącza „hej Claude” (domyślnie wyłączone) |
 
 Gdy czytanie jest włączone, plugin prosi Claude'a, żeby pisał na słuch: najpierw wniosek, krótko, bez tabel. Twoje własne zasady co do formy mają pierwszeństwo.
@@ -53,19 +75,7 @@ Nie musisz słuchać do końca: gdy wiesz już dość, zacznij odpowiadać. Dwie
 
 Głosy lokalne pobierają się przy pierwszym odsłuchu albo wyborze. `setup.sh --all-voices` pobiera wszystkie naraz (ok. 900 MB).
 
-### Zajęte ręce? Steruj czytaniem głosem
-
-`/read-aloud:listen control on` (domyślnie wyłączone) zostawia mikrofon otwarty w czasie czytania i słucha tylko tych komend:
-
-| Powiedz | Co się stanie |
-|---|---|
-| „Claude pauza”, „Claude dalej” | pauza i wznowienie |
-| „Claude następny”, „Claude cofnij” | fragment do przodu albo do tyłu |
-| „Claude stop” | koniec czytania |
-| „Claude powtórz” | cała ostatnia odpowiedź od początku |
-| „hej Claude” | pauza i start dyktowania |
-
-Najlepiej w słuchawkach: z głośników lektor zagłusza Twój głos i może sam siebie zawołać. Okno terminala musi być aktywne.
+Kilka sesji ma wspólnego lektora: nowa odpowiedź przerywa czytaną, a „powtórz” pamięta tylko ostatnią.
 
 ## Prywatność
 
